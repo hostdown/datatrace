@@ -1,7 +1,7 @@
 using System.Net.Http.Json;
-using CloudOps.Shared.DTOs;
+using Datatrace.Shared.DTOs;
 
-namespace CloudOps.Client.Services
+namespace Datatrace.Client.Services
 {
     public class McpClientService
     {

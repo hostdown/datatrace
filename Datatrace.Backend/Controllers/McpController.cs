@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
-using CloudOps.Shared.DTOs;
+using Datatrace.Shared.DTOs;
 
-namespace CloudOps.Backend.Controllers
+namespace Datatrace.Backend.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]

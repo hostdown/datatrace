@@ -36,3 +36,24 @@ Paso 3: El Cliente MCP (McpClientService.cs)
 - Ubicación: CloudOps.Client/Services/
 - Nombre de archivo: McpClientService.cs
 - ¿Para qué sirve?: Es la clase que usarán tus aplicaciones frontend (Consola, WPF y MAUI). Se conecta a la URL del backend (http://localhost:5000), le envía la consulta en formato JSON y recibe la respuesta procesada.
+
+-------- SEGURIDAD SQL SERVER --------
+Cuando el backend se ejecute en Docker, le pasaremos la contraseña a través del entorno mediante la variable ConnectionStrings__DefaultConnection. ASP.NET Core sustituirá la plantilla vacía por la cadena real en memoria sin guardarla en ningún disco.
+
+--------------------------------------
+
+1. Dejar preparados los paquetes NuGet de SQL Server para el Backend
+dotnet add Datatrace.Backend/Datatrace.Backend.csproj package Microsoft.EntityFrameworkCore.SqlServer
+
+2. Herramientas de diseño para migraciones de Base de Datos
+dotnet add Datatrace.Backend/Datatrace.Backend.csproj package Microsoft.EntityFrameworkCore.Tools
+
+3. Si abres el archivo Datatrace.Backend/Datatrace.Backend.csproj, verás que se han añadido automáticamente estas dependencias:
+
+<ItemGroup>
+  <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="8.0.0" />
+  <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="8.0.0" />
+</ItemGroup>
+
+4. En caso de que haya algun warning NU1902 es por la version de Nugget, para actualizarla:
+dotnet add Datatrace.Backend/Datatrace.Backend.csproj package System.Security.Cryptography.Pkcs --version 9.0.5

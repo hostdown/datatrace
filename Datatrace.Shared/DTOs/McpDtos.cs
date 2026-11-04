@@ -1,4 +1,4 @@
-namespace CloudOps.Shared.DTOs
+namespace Datatrace.Shared.DTOs
 {
     public class McpQueryRequest
     {
