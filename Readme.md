@@ -1,3 +1,26 @@
+FASES DEL PROYECTO:
+
+FASE1 - Modelo                                       REALIZADO
+  crear TaskTelemetry.cs - campos del dataset de clusteres.
+
+FASE2 - Persistencia                                  REALIZADO
+  crear IDataRepository.cs - interfaz de abierto/cerrado.
+
+FASE3 - Repositorios
+  implementar conectado y desconectado.
+  DisconnectedRepository -> dataset/datatable         REALIZADO
+  ConnectedRepository -> EntityFramework Core/SQL     EN PROCESO
+
+FASE4 - Importador
+  crear el servicio de lectura e importación del CSV de Kaggle.
+
+FASE5 - Seguridad
+  crear controlador de login e integrar JWT en ASP.NET Core.
+
+FASE6 - MCP Completo
+  implementar el enrutador MCP (reglas vs LLM) sobre la persistencia real.
+
+
 ¿Cómo se estructura un proyecto en C# / .NET?
 
 En el ecosistema de .NET, el código no se suelta en una sola carpeta. Se organiza mediante tres niveles:
@@ -53,6 +76,7 @@ dotnet add Datatrace.Backend/Datatrace.Backend.csproj package Microsoft.EntityFr
 <ItemGroup>
   <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="8.0.0" />
   <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="8.0.0" />
+  <NoWarn>$(NoWarn);NU1902;NU1903</NoWarn> // para que no aparezca el warning de Nu1903 ni NU1903, ya que el paquete está actualizado.
 </ItemGroup>
 
 4. En caso de que haya algun warning NU1902 es por la version de Nugget, para actualizarla:
