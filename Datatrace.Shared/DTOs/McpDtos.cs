@@ -9,7 +9,8 @@ namespace Datatrace.Shared.DTOs
     {
         public bool Success { get; set; }
         public string Summary { get; set; } = string.Empty;
-        public object? Data { get; set; }
+        public string RouterUsed { get; set; } = string.Empty;
+        public List<HighMemoryTaskDto>? Data { get; set; }
         public string? Error { get; set; }
     }
 
@@ -21,4 +22,5 @@ namespace Datatrace.Shared.DTOs
         public double RamUsagePct { get; set; }
         public double DurationMinutes { get; set; }
     }
+    
 }
