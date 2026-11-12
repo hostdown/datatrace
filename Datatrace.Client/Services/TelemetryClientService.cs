@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 
 namespace Datatrace.Client.Services
@@ -5,13 +6,26 @@ namespace Datatrace.Client.Services
     public class TelemetryClientService
     {
         private readonly HttpClient _httpClient;
-
-        public TelemetryClientService(string baseUrl)
+        private readonly AuthClientService _authService;
+        public TelemetryClientService(string baseUrl, AuthClientService authService)
         {
+            _authService = authService;
             _httpClient = new HttpClient
             {
                 BaseAddress = new Uri(baseUrl)
             };
+        }
+        private void AttachAuthorizationHeader()
+        {
+            if (_authService.IsAuthenticated)
+            {
+                _httpClient.DefaultRequestHeaders.Authorization =
+                    new AuthenticationHeaderValue("Bearer", _authService.Token);
+            }
+            else
+            {
+                _httpClient.DefaultRequestHeaders.Authorization = null;
+            }
         }
 
         /// <summary>
@@ -26,6 +40,7 @@ namespace Datatrace.Client.Services
 
             try
             {
+                AttachAuthorizationHeader();
                 using var content = new MultipartFormDataContent();
                 await using var stream = File.OpenRead(filePath);
                 var fileContent = new StreamContent(stream);
@@ -34,6 +49,11 @@ namespace Datatrace.Client.Services
                 content.Add(fileContent, "file", Path.GetFileName(filePath));
 
                 var response = await _httpClient.PostAsync("api/telemetry/upload-csv", content);
+                if (response.StatusCode == HttpStatusCode.Unauthorized)
+                {
+                    return (false, "Acceso denegado (401 Unauthorized). Debes iniciar sesión primero para obtener un Token JWT.");
+                }
+                
                 string responseBody = await response.Content.ReadAsStringAsync();
 
                 if (response.IsSuccessStatusCode)

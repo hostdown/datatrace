@@ -14,6 +14,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.Configure<PersistenceOptions>(
     builder.Configuration.GetSection("PersistenceSettings"));
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("JwtSettings"));
+builder.Services.Configure<McpOptions>(builder.Configuration.GetSection("McpSettings"));
+builder.Services.AddHttpClient<McpRouterService>();
 
 // 2. BASE DE DATOS CONECTADA: Registrar AppDbContext con SQL Server
 string connectionString = builder.Configuration.GetConnectionString("DefaultConnection") 
@@ -23,6 +25,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(connectionString));
 builder.Services.AddScoped<JwtTokenService>();
 builder.Services.AddScoped<CsvImportService>();
+builder.Services.AddHttpClient<McpRouterService>();
 
 // 3. LEER MODO INICIAL: Leer el parámetro del appsettings.json
 builder.Services.AddDbContext<AppDbContext>(options =>

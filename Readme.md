@@ -22,7 +22,7 @@ FASE5 - Seguridad
  
 FASE6 - MCP Completo
   implementar el enrutador MCP (reglas vs LLM) sobre la persistencia real.
-
+                                                        EN PROCESO
 
 
 ¿Cómo se estructura un proyecto en C# / .NET?
@@ -257,4 +257,34 @@ EJECUTAR PRUEBA:
 
   Nos devolverá un HTTP/1.1 401 Unauthorized
 
+
+//////////////////////////////////////////
+//////////  MCP SERVER  ///////////
+////////////////////////////////////////
+
+¿Como funciona?
+Consultas LINQ reales: Tanto las reglas (.Where(), .OrderByDescending(), .Average(), .Distinct()) como la preparación de contexto para el LLM operan sobre los registros obtenidos de IDataRepository.   
+
+Tolerancia a fallos en demostraciones: Si tienes Ollama ejecutándose en local, el enrutador LLM realizará la petición HTTP real y devolverá la respuesta generada por el modelo.
+
+Si durante la presentación no tienes ningún servidor LLM levantado, captura la excepción de red y devuelve un análisis coherente generado dinámicamente sobre los datos reales sin lanzar errores HTTP 500.
+
+
+//////////////////////////////////////////
+//////////  MCP SERVER + AUTH ///////////
+////////////////////////////////////////
+
+Para probarlo, ejecutamos en una consola este comando: dotnet run --project Datatrace.Backend
+En una segunda consola ejecutamos este segundo comando: dotnet run --project Datatrace.ConsoleApp
+
+
+Ciclo de vida del Token JWT: AuthClientService obtiene, almacena en memoria y adjunta automáticamente la cabecera Authorization: Bearer en cada petición, recibiendo 401 Unauthorized si no hay sesión activa.
+
+Ingesta protegida y desacoplada: La subida del CSV desde Datatrace.ConsoleApp atraviesa TelemetryClientService y se persiste en DisconnectedDataSetRepository bajo autenticación.
+
+Doble enrutador MCP operativo: Las consultas con palabras clave se resuelven en milisegundos mediante consultas LINQ reales sobre IDataRepository, mientras que las preguntas abiertas se derivan automáticamente al motor LLM según lo configurado en appsettings.json
+
+//////////////////////////////////////////
+/ MODO PERSISTENCIA CONECTADO - EF CORE /
+////////////////////////////////////////
 
