@@ -22,14 +22,14 @@ string connectionString = builder.Configuration.GetConnectionString("DefaultConn
     ?? "Server=localhost,1433;Database=DatatraceDb;TrustServerCertificate=True;";
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(connectionString));
+    options.UseSqlite(connectionString));
 builder.Services.AddScoped<JwtTokenService>();
 builder.Services.AddScoped<CsvImportService>();
 builder.Services.AddHttpClient<McpRouterService>();
 
 // 3. LEER MODO INICIAL: Leer el parámetro del appsettings.json
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(connectionString));
+    options.UseSqlite(connectionString));
 
 string defaultMode = builder.Configuration["PersistenceSettings:DefaultMode"] ?? "Disconnected";
 if (defaultMode.Equals("Connected", StringComparison.OrdinalIgnoreCase))

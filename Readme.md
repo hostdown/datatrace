@@ -23,6 +23,8 @@ FASE5 - Seguridad
 FASE6 - MCP Completo
   implementar el enrutador MCP (reglas vs LLM) sobre la persistencia real.
                                                         EN PROCESO
+                                                        - falta conectar LLM
+                                                        - dockerizar app
 
 
 ¿Cómo se estructura un proyecto en C# / .NET?
@@ -288,3 +290,28 @@ Doble enrutador MCP operativo: Las consultas con palabras clave se resuelven en 
 / MODO PERSISTENCIA CONECTADO - EF CORE /
 ////////////////////////////////////////
 
+¿Por qué SQLite es la mejor opción aquí?
+Cero Dependencias de Docker: SQLite es una base de datos relacional basada en un archivo local (datatrace.db). No requiere levantar contenedores Docker, no consume memoria RAM extra ni da problemas de puertos (como el puerto 1433 de SQL Server), lo que elimina de un plumazo cualquier fallo al ejecutarlo en tu Mac o el día de la evaluación en Windows.
+
+Cumple 100% con la Rúbrica: Utiliza Entity Framework Core exactamente igual que SQL Server, por lo que el patrón Repository (ConnectedEfRepository) y el Principio Abierto/Cerrado (OCP) se mantienen intactos. No tienes que cambiar ni una sola línea de código en los controladores ni en los servicios.
+
+Portabilidad Total: El archivo de base de datos se crea automáticamente en la carpeta del proyecto, facilitando la entrega y demostración.
+
+¿Por qué AppDbContextFactory.cs?
+Cuando ejecutas comandos de migración de EF Core (dotnet ef migrations add), la herramienta necesita instanciar tu AppDbContext. Como tu aplicación web requiere inyección de dependencias y configuración que se carga al arrancar, la factoría (IDesignTimeDbContextFactory) le enseña a EF Core exactamente cómo construir el contexto de forma aislada para leer tu base de datos SQLite.
+
+
+INFORMACION SOBRE SEGURIDAD
+Aunque en el appsetting.json aparezcan los secrets de JWT o de MCP Server y el LLM, para producción ASP.NET lo sustituye automaticamente por las variables que estén en el fichero .env
+
+La razón por la que se configuran esas variables (como el secreto JWT o la URL del LLM) en el fichero .env para Docker tiene que ver con cómo funciona ASP.NET Core y las buenas prácticas de despliegue:
+
+1. El papel de appsettings.json vs. el fichero .env
+appsettings.json está pensado principalmente para el entorno de desarrollo local (cuando ejecutas dotnet run en tu ordenador). Es normal (y cómodo) tener ahí valores por defecto para poder arrancar la aplicación sin configurar nada más. El problema: si subes un appsettings.json con claves reales o secretos a un repositorio público en GitHub, quedan expuestos en el historial del código.
+
+El fichero .env (junto con docker-compose.yml) se utiliza para entornos de producción o contenedores. Al estar añadido en el .gitignore, nunca se sube a GitHub.
+
+2. Cómo sobrescribe ASP.NET Core la configuración
+El sistema de configuración de ASP.NET Core tiene una jerarquía de prioridades muy potente: las variables de entorno que recibe el contenedor anulan y reemplazan lo que hay escrito en appsettings.json.
+
+Cuando en el docker-compose.yml mapeamos las variables con doble guion bajo (por ejemplo, - JwtSettings__SecretKey=${JWT_SECRET_KEY}), le estamos diciendo a la aplicación: "Ignora el secreto que tengas escrito en el appsettings.json y usa el valor seguro que viene del fichero .env oculto".

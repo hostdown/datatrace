@@ -234,36 +234,59 @@ namespace Datatrace.Backend.Services
 
             try
             {
-                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                
+                // Estructura de payload compatible con la API de Google Gemini
                 var payload = new
                 {
-                    model = _mcpOptions.LlmModel,
-                    prompt = fullPrompt,
-                    stream = false
+                    contents = new[]
+                    {
+                        new
+                        {
+                            parts = new[]
+                            {
+                                new { text = fullPrompt }
+                            }
+                        }
+                    }
                 };
 
-                var response = await _httpClient.PostAsJsonAsync(_mcpOptions.LlmApiUrl, payload, cts.Token);
+                // Construir la URL añadiendo la clave de API como parámetro ?key=...
+                string apiUrl = $"{_mcpOptions.LlmApiUrl}?key={_mcpOptions.LlmApiKey}";
+
+                var response = await _httpClient.PostAsJsonAsync(apiUrl, payload, cts.Token);
 
                 if (response.IsSuccessStatusCode)
                 {
                     var jsonDoc = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: cts.Token);
-                    if (jsonDoc.TryGetProperty("response", out var llmText))
+                    
+                    // Extraer el texto de la respuesta estructurada de Gemini: candidates[0].content.parts[0].text
+                    if (jsonDoc.TryGetProperty("candidates", out var candidates) && candidates.GetArrayLength() > 0)
                     {
-                        return new McpQueryResponse
+                        var firstCandidate = candidates[0];
+                        if (firstCandidate.TryGetProperty("content", out var content) &&
+                            content.TryGetProperty("parts", out var parts) &&
+                            parts.GetArrayLength() > 0)
                         {
-                            Success = true,
-                            RouterUsed = $"LLM Router ({_mcpOptions.LlmModel})",
-                            Summary = llmText.GetString() ?? string.Empty,
-                            Data = new List<HighMemoryTaskDto>()
-                        };
+                            string geminiAnswer = parts[0].GetProperty("text").GetString() ?? string.Empty;
+
+                            return new McpQueryResponse
+                            {
+                                Success = true,
+                                RouterUsed = $"Gemini AI ({_mcpOptions.LlmModel})",
+                                Summary = geminiAnswer.Trim(),
+                                Data = new List<HighMemoryTaskDto>()
+                            };
+                        }
                     }
                 }
             }
             catch
             {
-                // Si no hay un motor Ollama/LLM encendido en localhost, continuamos con el respaldo analítico
+                // Si hay un fallo de red o la API key no es válida, se activa el respaldo analítico
             }
 
+            // Respaldo analítico si falla la conexión con Gemini
             double avgCpu = records.Average(r => r.CpuUsagePct);
             double avgRam = records.Average(r => r.RamUsagePct);
             int totalErrors = records.Count(r => r.ExitCode != 0);
@@ -271,10 +294,8 @@ namespace Datatrace.Backend.Services
             return new McpQueryResponse
             {
                 Success = true,
-                RouterUsed = "LLM Router (Fallback Analítico)",
-                Summary = $"[LLM Fallback - Sin servidor externo en {_mcpOptions.LlmApiUrl}] " +
-                          $"La consulta \"{prompt}\" no coincidió con reglas fijas y fue derivada al enrutador LLM. " +
-                          $"Análisis sobre {records.Count} registros: CPU media {avgCpu:F1}%, RAM media {avgRam:F1}%, incidencias detectadas: {totalErrors}.",
+                RouterUsed = "LLM Fallback (Sin conexión a Gemini)",
+                Summary = $"[Fallback] La consulta \"{prompt}\" no coincidió con reglas fijas. Análisis sobre {records.Count} registros: CPU media {avgCpu:F1}%, RAM media {avgRam:F1}%, incidencias: {totalErrors}.",
                 Data = new List<HighMemoryTaskDto>()
             };
         }
