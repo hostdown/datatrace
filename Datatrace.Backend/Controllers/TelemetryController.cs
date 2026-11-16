@@ -79,20 +79,58 @@ namespace Datatrace.Backend.Controllers
             });
         }
 
-        /// <summary>
-        /// Endpoint HTTP GET para consultar un registro individual por su ID.
-        /// URL: GET /api/telemetry/{id}
-        /// </summary>
-        [HttpGet("{id:int}")]
+        // GET /api/telemetry/{id} - Leer un registro por ID
+        [HttpGet("{id}")]
         public async Task<IActionResult> GetById(int id)
         {
-            var item = await _repository.GetByIdAsync(id);
-            if (item == null)
-            {
-                return NotFound(new { Message = $"No se encontró ningún registro de telemetría con ID {id}." });
-            }
+            var allRecords = await _repository.GetAllAsync();
+            var record = allRecords.FirstOrDefault(r => r.Id == id);
+            if (record == null) return NotFound(new { message = $"Registro con ID {id} no encontrado." });
+            return Ok(record);
+        }
+        // POST /api/telemetry - Crear un nuevo registro
+        [HttpPost]
+        public async Task<IActionResult> Create([FromBody] TaskTelemetry newRecord)
+        {
+            if (newRecord == null) return BadRequest("Datos de telemetría inválidos.");
+            
+            await _repository.AddAsync(newRecord);
+            return Ok(new { success = true, message = "Registro creado con éxito.", data = newRecord });
+        }
 
-            return Ok(item);
+        // PUT /api/telemetry/{id} - Actualizar un registro existente
+        [HttpPut("{id}")]
+        public async Task<IActionResult> Update(int id, [FromBody] TaskTelemetry updatedRecord)
+        {
+            var allRecords = await _repository.GetAllAsync();
+            var existing = allRecords.FirstOrDefault(r => r.Id == id);
+            if (existing == null) return NotFound(new { message = $"Registro con ID {id} no encontrado." });
+
+            existing.TaskId = updatedRecord.TaskId;
+            existing.ClusterNode = updatedRecord.ClusterNode;
+            existing.Namespace = updatedRecord.Namespace;
+            existing.ContainerImage = updatedRecord.ContainerImage;
+            existing.CpuUsagePct = updatedRecord.CpuUsagePct;
+            existing.RamUsagePct = updatedRecord.RamUsagePct;
+            existing.ExecutionTimeSeconds = updatedRecord.ExecutionTimeSeconds;
+            existing.Status = updatedRecord.Status;
+            existing.ExitCode = updatedRecord.ExitCode;
+
+            await _repository.UpdateAsync(existing);
+            return Ok(new { success = true, message = $"Registro ID {id} actualizado con éxito." });
+        }
+
+        // DELETE /api/telemetry/{id} - Eliminar un registro
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> Delete(int id)
+        {
+            var allRecords = await _repository.GetAllAsync();
+            var record = allRecords.FirstOrDefault(r => r.Id == id);
+            if (record == null) return NotFound(new { message = $"Registro con ID {id} no encontrado." });
+
+            await _repository.DeleteAsync(id);
+            return Ok(new { success = true, message = $"Registro ID {id} eliminado con éxito." });
         }
     }
+    
 }
