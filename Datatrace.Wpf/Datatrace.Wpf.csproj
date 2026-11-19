@@ -3,6 +3,10 @@
   <ItemGroup>
     <ProjectReference Include="..\Datatrace.Shared\Datatrace.Shared.csproj" />
   </ItemGroup>
+  
+  <ItemGroup>
+    <Resource Include="Assets\logo.png" />
+  </ItemGroup>
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>

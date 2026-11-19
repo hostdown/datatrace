@@ -12,52 +12,41 @@ using Polly.Extensions.Http;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// 1. PATRÓN OPTIONS: Registrar la sección 'PersistenceSettings'
+// 1. PATRÓN OPTIONS
 builder.Services.Configure<PersistenceOptions>(
     builder.Configuration.GetSection("PersistenceSettings"));
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("JwtSettings"));
 builder.Services.Configure<McpOptions>(builder.Configuration.GetSection("McpSettings"));
-builder.Services.AddHttpClient<McpRouterService>();
 
-// 2. BASE DE DATOS CONECTADA: Registrar AppDbContext con SQL Server
-string connectionString = builder.Configuration.GetConnectionString("DefaultConnection") 
-    ?? "Server=localhost,1433;Database=DatatraceDb;TrustServerCertificate=True;";
+builder.Services.AddHttpClient<McpRouterService>()
+    .AddPolicyHandler(GetRetryPolicy());
+
+// 2. BASE DE DATOS SQLITE
+string connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? "Data Source=/app/data/datatrace.db";
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(connectionString));
+
 builder.Services.AddScoped<JwtTokenService>();
 builder.Services.AddScoped<CsvImportService>();
-builder.Services.AddHttpClient<McpRouterService>();
 
-// 3. LEER MODO INICIAL: Leer el parámetro del appsettings.json
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlite(connectionString));
-
+// 3. INYECCIÓN DE DEPENDENCIAS DEL REPOSITORIO
 string defaultMode = builder.Configuration["PersistenceSettings:DefaultMode"] ?? "Disconnected";
 if (defaultMode.Equals("Connected", StringComparison.OrdinalIgnoreCase))
 {
     builder.Services.AddScoped<IDataRepository, ConnectedEfRepository>();
+    Console.WriteLine("[CONFIGURACIÓN PERSISTENCIA] -> Repositorio Activo: Connected (EF Core / SQLite)");
 }
 else
 {
-    builder.Services.AddSingleton<IDataRepository, DisconnectedDataSetRepository>();
-}
-
-// 4. INYECCIÓN DE DEPENDENCIAS CONDICIONAL (Principio Abierto/Cerrado - OCP)
-if (defaultMode.Equals("Connected", StringComparison.OrdinalIgnoreCase))
-{
-    // Modo Conectado (EF Core): Vida de servicio Scoped (una instancia por cada petición HTTP)
-    builder.Services.AddScoped<IDataRepository, ConnectedEfRepository>();
-    Console.WriteLine("[CONFIGURACIÓN PERSISTENCIA] -> Repositorio Activo: Connected (EF Core / SQL Server)");
-}
-else
-{
-    // Modo Desconectado (DataSet): Vida de servicio Singleton (instancia única persistente en memoria)
     builder.Services.AddSingleton<IDataRepository, DisconnectedDataSetRepository>();
     Console.WriteLine("[CONFIGURACIÓN PERSISTENCIA] -> Repositorio Activo: Disconnected (DataSet en memoria)");
 }
+
+// 4. AUTENTICACIÓN JWT
 var jwtSettings = builder.Configuration.GetSection("JwtSettings").Get<JwtOptions>();
-var key = Encoding.UTF8.GetBytes(jwtSettings?.SecretKey ?? "Clave_Por_Defecto_Super_Segura_2026");
+var key = Encoding.UTF8.GetBytes(jwtSettings?.SecretKey ?? "Datatrace_Clave_Secreta_Super_Segura_2026_JWT_Key!");
 
 builder.Services.AddAuthentication(options =>
 {
@@ -66,7 +55,7 @@ builder.Services.AddAuthentication(options =>
 })
 .AddJwtBearer(options =>
 {
-    options.RequireHttpsMetadata = false; // Desactivado para pruebas en localhost
+    options.RequireHttpsMetadata = false;
     options.SaveToken = true;
     options.TokenValidationParameters = new TokenValidationParameters
     {
@@ -81,15 +70,18 @@ builder.Services.AddAuthentication(options =>
     };
 });
 
-
-// Registrar el servicio de importación CSV
-builder.Services.AddScoped<CsvImportService>();
-
 builder.Services.AddControllers();
 
 var app = builder.Build();
 
-// 5. ACTIVAR MIDDLEWARES DE SEGURIDAD (¡El orden importa!)
+// Crear automáticamente la base de datos y la tabla TaskTelemetry si aún no existen
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    db.Database.EnsureCreated();
+}
+
+// 5. ACTIVAR MIDDLEWARES DE SEGURIDAD
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -97,22 +89,17 @@ app.MapControllers();
 
 app.Run();
 
-// ... dentro de builder.Services ...
-
-builder.Services.AddHttpClient<McpRouterService>()
-    .AddPolicyHandler(GetRetryPolicy());
-
 static IAsyncPolicy<HttpResponseMessage> GetRetryPolicy()
 {
     return HttpPolicyExtensions
-        .HandleTransientHttpError() // Captura errores de red y códigos 5xx (como 503)
-        .OrResult(msg => (int)msg.StatusCode == 503) // Asegura capturar explícitamente el 503
+        .HandleTransientHttpError()
+        .OrResult(msg => (int)msg.StatusCode == 503)
         .WaitAndRetryAsync(
             retryCount: 3,
             sleepDurationProvider: attempt => TimeSpan.FromSeconds(Math.Pow(2, attempt)),
             onRetry: (outcome, timespan, retryCount, context) =>
             {
-                Console.WriteLine($"[WARNING] Gemini devolvió un error temporal ({outcome.Result?.StatusCode}). Reintento {retryCount} en {timespan.TotalSeconds} segundos...");
+                Console.WriteLine($"[WARNING] Error temporal ({outcome.Result?.StatusCode}). Reintento {retryCount} en {timespan.TotalSeconds} segundos...");
             }
         );
 }
