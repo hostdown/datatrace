@@ -3,4 +3,5 @@
   <Project Path="Datatrace.Client/Datatrace.Client.csproj" />
   <Project Path="Datatrace.ConsoleApp/Datatrace.ConsoleApp.csproj" />
   <Project Path="Datatrace.Shared/Datatrace.Shared.csproj" />
+  <Project Path="Datatrace.Wpf/Datatrace.Wpf.csproj" />
 </Solution>

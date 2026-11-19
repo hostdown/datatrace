@@ -1,5 +1,8 @@
+using System;
 using System.Net;
 using System.Net.Http.Headers;
+using Datatrace.Shared.Models;
+using System.Net.Http.Json;
 
 namespace Datatrace.Client.Services
 {
@@ -67,6 +70,91 @@ namespace Datatrace.Client.Services
             {
                 return (false, $"Excepción al conectar con la API: {ex.Message}");
             }
+        }
+
+        public async Task<(bool Success, string Response)> GetAllTelemetryAsync()
+        {
+            AttachAuthorizationHeader();
+            var response = await _httpClient.GetAsync("api/telemetry");
+            string content = await response.Content.ReadAsStringAsync();
+            return (response.IsSuccessStatusCode, content);
+        }
+
+        // NUEVO MÉTODO PARA OBTENER LA LISTA DIRECTA Y PINTAR LA TABLA EN CONSOLA
+        public async Task<(bool Success, List<TaskTelemetry>? Data, string Message)> GetAllTelemetryListAsync()
+        {
+            try
+            {
+                AttachAuthorizationHeader();
+                var response = await _httpClient.GetAsync("api/telemetry");
+                string content = await response.Content.ReadAsStringAsync();
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    return (false, null, $"Error HTTP {(int)response.StatusCode}: {content}");
+                }
+
+                // Analizar el JSON de forma flexible para evitar errores de deserialización
+                using var doc = System.Text.Json.JsonDocument.Parse(content);
+                var root = doc.RootElement;
+
+                List<TaskTelemetry>? list = null;
+
+                if (root.ValueKind == System.Text.Json.JsonValueKind.Array)
+                {
+                    // Si es directamente un array [ {...}, {...} ]
+                    list = System.Text.Json.JsonSerializer.Deserialize<List<TaskTelemetry>>(content);
+                }
+                else if (root.ValueKind == System.Text.Json.JsonValueKind.Object)
+                {
+                    // Si viene envuelto en un objeto, buscamos dentro alguna propiedad que sea un array
+                    foreach (var prop in root.EnumerateObject())
+                    {
+                        if (prop.Value.ValueKind == System.Text.Json.JsonValueKind.Array)
+                        {
+                            list = System.Text.Json.JsonSerializer.Deserialize<List<TaskTelemetry>>(prop.Value.GetRawText());
+                            break;
+                        }
+                    }
+                }
+
+                if (list != null)
+                {
+                    return (true, list, "Registros obtenidos con éxito.");
+                }
+                else
+                {
+                    return (false, null, "El JSON recibido no contiene una lista válida de telemetría.");
+                }
+            }
+            catch (Exception ex)
+            {
+                return (false, null, $"Excepción al procesar datos: {ex.Message}");
+            }
+        }
+
+        public async Task<(bool Success, string Response)> CreateTelemetryAsync(TaskTelemetry record)
+        {
+            AttachAuthorizationHeader();
+            var response = await _httpClient.PostAsJsonAsync("api/telemetry", record);
+            string content = await response.Content.ReadAsStringAsync();
+            return (response.IsSuccessStatusCode, content);
+        }
+
+        public async Task<(bool Success, string Response)> UpdateTelemetryAsync(int id, TaskTelemetry record)
+        {
+            AttachAuthorizationHeader();
+            var response = await _httpClient.PutAsJsonAsync($"api/telemetry/{id}", record);
+            string content = await response.Content.ReadAsStringAsync();
+            return (response.IsSuccessStatusCode, content);
+        }
+
+        public async Task<(bool Success, string Response)> DeleteTelemetryAsync(int id)
+        {
+            AttachAuthorizationHeader();
+            var response = await _httpClient.DeleteAsync($"api/telemetry/{id}");
+            string content = await response.Content.ReadAsStringAsync();
+            return (response.IsSuccessStatusCode, content);
         }
     }
 }

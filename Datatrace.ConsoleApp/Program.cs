@@ -1,5 +1,6 @@
 ﻿using Microsoft.Extensions.Configuration;
 using Datatrace.Client.Services;
+using Datatrace.Shared.Models;
 
 // 1. Cargar configuración desde AppContext.BaseDirectory
 var config = new ConfigurationBuilder()
@@ -39,7 +40,11 @@ while (!exit)
     Console.WriteLine("1. Iniciar sesión (Obtener Token JWT)");
     Console.WriteLine("2. Importar archivo CSV al Backend");
     Console.WriteLine("3. Enviar consulta en lenguaje natural (MCP)");
-    Console.WriteLine("4. Cerrar sesión");
+    Console.WriteLine("4. Listar registros de telemetría (Read)");
+    Console.WriteLine("5. Crear nuevo registro de telemetría (Create)");
+    Console.WriteLine("6. Actualizar registro existente (Update)");
+    Console.WriteLine("7. Eliminar registro por ID (Delete)");
+    Console.WriteLine("8. Cerrar sesión");
     Console.WriteLine("0. Salir");
     Console.WriteLine("-------------------------------------------------");
     Console.Write("Seleccione una opción: ");
@@ -58,6 +63,18 @@ while (!exit)
             await HandleMcpQuery(mcpService);
             break;
         case "4":
+            await HandleListTelemetry(telemetryService);
+            break;
+        case "5":
+            await HandleCreateTelemetry(telemetryService);
+            break;
+        case "6":
+            await HandleUpdateTelemetry(telemetryService);
+            break;
+        case "7":
+            await HandleDeleteTelemetry(telemetryService);
+            break;
+        case "8":
             authService.Logout();
             Console.WriteLine("\n[INFO] Sesión cerrada. Token JWT eliminado de memoria.");
             Console.WriteLine("Pulse cualquier tecla para continuar...");
@@ -80,11 +97,11 @@ while (!exit)
 static async Task HandleLogin(AuthClientService authService)
 {
     Console.WriteLine("\n--- INICIO DE SESIÓN (JWT) ---");
-    Console.Write("Usuario (Intro para 'admin'): ");
+    Console.Write("Usuario: ");
     string? username = Console.ReadLine();
     if (string.IsNullOrWhiteSpace(username)) username = "admin";
 
-    Console.Write("Contraseña (Intro para 'admin123'): ");
+    Console.Write("Contraseña: ");
     string? password = Console.ReadLine();
     if (string.IsNullOrWhiteSpace(password)) password = "admin123";
 
@@ -133,40 +150,215 @@ static async Task HandleCsvUpload(TelemetryClientService service)
 
 static async Task HandleMcpQuery(McpClientService mcpService)
 {
-    Console.WriteLine("\n--- CONSULTA MCP (LENGUAJE NATURAL) ---");
-    Console.WriteLine("Ejemplos: 'problemas de memoria ram', 'consumo de cpu', 'tareas con fallo', 'resumen general'");
-    Console.Write("\nEscriba su consulta: ");
-    string? prompt = Console.ReadLine();
+    Console.Clear();
+    Console.WriteLine("=================================================");
+    Console.WriteLine("        CONSULTA MCP (LENGUAJE NATURAL / LLM)    ");
+    Console.WriteLine("=================================================");
+    Console.WriteLine("Escribe tu pregunta o escribe '0' para volver al menú.");
+    Console.WriteLine("Ejemplos: 'problemas de memoria ram', 'consumo de cpu', 'dime el numero de contenedores'");
+    Console.WriteLine("-------------------------------------------------");
 
-    if (string.IsNullOrWhiteSpace(prompt))
+    bool exitMcpSession = false;
+
+    while (!exitMcpSession)
     {
-        prompt = "Dime qué contenedores tienen problemas de memoria RAM";
-    }
+        Console.Write("\nEscriba su consulta (o '0' para volver): ");
+        string? prompt = Console.ReadLine();
 
-    Console.WriteLine($"\n[ENVIANDO PROMPT]: \"{prompt}\"...\n");
-    var response = await mcpService.AskNaturalLanguageQuestionAsync(prompt);
-
-    if (response.Success)
-    {
-        Console.WriteLine($"[ENRUTADOR USADO]: {response.RouterUsed}");
-        Console.WriteLine("[RESPUESTA MCP]:");
-        Console.WriteLine($"-> {response.Summary}\n");
-
-        if (response.Data != null && response.Data.Count > 0)
+        // Si escribe '0' o deja vacío, salimos al menú principal
+        if (string.IsNullOrWhiteSpace(prompt) || prompt.Trim() == "0")
         {
-            Console.WriteLine("Detalle de contenedores detectados:");
-            foreach (var task in response.Data)
-            {
-                Console.WriteLine($"  - {task.TaskId} | Imagen: {task.ContainerImage} | Nodo: {task.ClusterNode} | RAM: {task.RamUsagePct:F1}% | Duración: {task.DurationMinutes} min");
-            }
-            Console.WriteLine();
+            exitMcpSession = true;
+            break;
         }
+
+        Console.WriteLine($"\n[ENVIANDO PROMPT]: \"{prompt}\"...\n");
+        var response = await mcpService.AskNaturalLanguageQuestionAsync(prompt);
+
+        if (response.Success)
+        {
+            Console.WriteLine($"[ENRUTADOR USADO]: {response.RouterUsed}");
+            Console.WriteLine("[RESPUESTA MCP]:");
+            Console.WriteLine($"-> {response.Summary}\n");
+
+            if (response.Data != null && response.Data.Count > 0)
+            {
+                Console.WriteLine("Detalle de contenedores detectados:");
+                foreach (var task in response.Data)
+                {
+                    Console.WriteLine($"  - {task.TaskId} | Imagen: {task.ContainerImage} | Nodo: {task.ClusterNode} | RAM: {task.RamUsagePct:F1}% | Estado: {task.DurationMinutes} min");
+                }
+                Console.WriteLine();
+            }
+        }
+        else
+        {
+            Console.WriteLine($"[ERROR]: {response.Error ?? "No se recibió respuesta válida."}");
+        }
+
+        Console.WriteLine("-------------------------------------------------");
+    }
+}
+
+static async Task HandleListTelemetry(TelemetryClientService telemetryService)
+{
+    Console.Clear();
+    Console.WriteLine("=================================================");
+    Console.WriteLine("        LISTA DE REGISTROS DE TELEMETRÍA         ");
+    Console.WriteLine("=================================================");
+    
+    var (success, response) = await telemetryService.GetAllTelemetryAsync();
+    if (success)
+    {
+        Console.WriteLine(response);
     }
     else
     {
-        Console.WriteLine($"[ERROR]: {response.Error ?? "No se recibió respuesta válida."}");
+        Console.WriteLine($"[ERROR]: {response}");
+    }
+    
+    Console.WriteLine("\n-------------------------------------------------");
+    Console.Write("Pulse cualquier tecla para volver al menú...");
+    Console.ReadKey();
+}
+
+static async Task HandleCreateTelemetry(TelemetryClientService telemetryService)
+{
+    Console.Clear();
+    Console.WriteLine("=================================================");
+    Console.WriteLine("        CREAR NUEVO REGISTRO DE TELEMETRÍA       ");
+    Console.WriteLine("=================================================");
+
+    var task = new TaskTelemetry();
+
+    Console.Write("Task ID (ej. task-999): ");
+    task.TaskId = Console.ReadLine() ?? "task-999";
+
+    Console.Write("Cluster Node (ej. node-eu-01): ");
+    task.ClusterNode = Console.ReadLine() ?? "node-eu-01";
+
+    Console.Write("Namespace (ej. default): ");
+    task.Namespace = Console.ReadLine() ?? "default";
+
+    Console.Write("Container Image (ej. nginx:latest): ");
+    task.ContainerImage = Console.ReadLine() ?? "nginx:latest";
+
+    Console.Write("CPU Usage Pct (ej. 45.5): ");
+    if (double.TryParse(Console.ReadLine(), out double cpu)) task.CpuUsagePct = cpu;
+
+    Console.Write("RAM Usage Pct (ej. 60.0): ");
+    if (double.TryParse(Console.ReadLine(), out double ram)) task.RamUsagePct = ram;
+
+    Console.Write("Execution Time Seconds (ej. 120): ");
+    if (double.TryParse(Console.ReadLine(), out double execTime)) task.ExecutionTimeSeconds = execTime;
+
+    Console.Write("Status (ej. Running / Completed / Failed): ");
+    task.Status = Console.ReadLine() ?? "Running";
+
+    Console.Write("Exit Code (0 para éxito): ");
+    if (int.TryParse(Console.ReadLine(), out int exitCode)) task.ExitCode = exitCode;
+
+    var (success, response) = await telemetryService.CreateTelemetryAsync(task);
+    if (success)
+    {
+        Console.WriteLine($"\n[ÉXITO]: {response}");
+    }
+    else
+    {
+        Console.WriteLine($"\n[ERROR]: {response}");
     }
 
-    Console.WriteLine("Pulse cualquier tecla para volver al menú principal...");
+    Console.WriteLine("\n-------------------------------------------------");
+    Console.Write("Pulse cualquier tecla para volver al menú...");
+    Console.ReadKey();
+}
+
+static async Task HandleUpdateTelemetry(TelemetryClientService telemetryService)
+{
+    Console.Clear();
+    Console.WriteLine("=================================================");
+    Console.WriteLine("        ACTUALIZAR REGISTRO DE TELEMETRÍA        ");
+    Console.WriteLine("=================================================");
+    
+    Console.Write("Introduzca el ID numérico del registro a actualizar: ");
+    if (!int.TryParse(Console.ReadLine(), out int id))
+    {
+        Console.WriteLine("ID inválido.");
+        Console.ReadKey();
+        return;
+    }
+
+    var task = new TaskTelemetry();
+    task.Id = id;
+
+    Console.Write("Nuevo Task ID: ");
+    task.TaskId = Console.ReadLine() ?? "task-updated";
+
+    Console.Write("Nuevo Cluster Node: ");
+    task.ClusterNode = Console.ReadLine() ?? "node-eu-01";
+
+    Console.Write("Nuevo Namespace: ");
+    task.Namespace = Console.ReadLine() ?? "default";
+
+    Console.Write("Nueva Container Image: ");
+    task.ContainerImage = Console.ReadLine() ?? "nginx:latest";
+
+    Console.Write("Nuevo CPU Usage Pct: ");
+    if (double.TryParse(Console.ReadLine(), out double cpu)) task.CpuUsagePct = cpu;
+
+    Console.Write("Nuevo RAM Usage Pct: ");
+    if (double.TryParse(Console.ReadLine(), out double ram)) task.RamUsagePct = ram;
+
+    Console.Write("Nuevo Execution Time Seconds: ");
+    if (double.TryParse(Console.ReadLine(), out double execTime)) task.ExecutionTimeSeconds = execTime;
+
+    Console.Write("Nuevo Status: ");
+    task.Status = Console.ReadLine() ?? "Running";
+
+    Console.Write("Nuevo Exit Code: ");
+    if (int.TryParse(Console.ReadLine(), out int exitCode)) task.ExitCode = exitCode;
+
+    var (success, response) = await telemetryService.UpdateTelemetryAsync(id, task);
+    if (success)
+    {
+        Console.WriteLine($"\n[ÉXITO]: {response}");
+    }
+    else
+    {
+        Console.WriteLine($"\n[ERROR]: {response}");
+    }
+
+    Console.WriteLine("\n-------------------------------------------------");
+    Console.Write("Pulse cualquier tecla para volver al menú...");
+    Console.ReadKey();
+}
+
+static async Task HandleDeleteTelemetry(TelemetryClientService telemetryService)
+{
+    Console.Clear();
+    Console.WriteLine("=================================================");
+    Console.WriteLine("        ELIMINAR REGISTRO DE TELEMETRÍA          ");
+    Console.WriteLine("=================================================");
+    
+    Console.Write("Introduzca el ID numérico del registro a eliminar: ");
+    if (!int.TryParse(Console.ReadLine(), out int id))
+    {
+        Console.WriteLine("ID inválido.");
+        Console.ReadKey();
+        return;
+    }
+
+    var (success, response) = await telemetryService.DeleteTelemetryAsync(id);
+    if (success)
+    {
+        Console.WriteLine($"\n[ÉXITO]: {response}");
+    }
+    else
+    {
+        Console.WriteLine($"\n[ERROR]: {response}");
+    }
+
+    Console.WriteLine("\n-------------------------------------------------");
+    Console.Write("Pulse cualquier tecla para volver al menú...");
     Console.ReadKey();
 }
