@@ -20,6 +20,7 @@ services:
       - McpSettings__RoutingMode=${MCP_ROUTING_MODE}
       - McpSettings__LlmApiUrl=${MCP_LLM_API_URL}
       - McpSettings__LlmModel=${MCP_LLM_MODEL}
+      - McpSettings__LlmApiKey=${MCP_LLM_API_KEY}
     restart: unless-stopped
 
 volumes:
