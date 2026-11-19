@@ -7,6 +7,8 @@ using Datatrace.Backend.Repositories;
 using Datatrace.Shared.Models;
 using Datatrace.Shared.Repositories;
 using Datatrace.Backend.Services;
+using Polly;
+using Polly.Extensions.Http;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -94,3 +96,23 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+// ... dentro de builder.Services ...
+
+builder.Services.AddHttpClient<McpRouterService>()
+    .AddPolicyHandler(GetRetryPolicy());
+
+static IAsyncPolicy<HttpResponseMessage> GetRetryPolicy()
+{
+    return HttpPolicyExtensions
+        .HandleTransientHttpError() // Captura errores de red y códigos 5xx (como 503)
+        .OrResult(msg => (int)msg.StatusCode == 503) // Asegura capturar explícitamente el 503
+        .WaitAndRetryAsync(
+            retryCount: 3,
+            sleepDurationProvider: attempt => TimeSpan.FromSeconds(Math.Pow(2, attempt)),
+            onRetry: (outcome, timespan, retryCount, context) =>
+            {
+                Console.WriteLine($"[WARNING] Gemini devolvió un error temporal ({outcome.Result?.StatusCode}). Reintento {retryCount} en {timespan.TotalSeconds} segundos...");
+            }
+        );
+}

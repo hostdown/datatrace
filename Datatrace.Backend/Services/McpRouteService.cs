@@ -1,9 +1,9 @@
-using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using Datatrace.Shared.DTOs;
 using Datatrace.Shared.Models;
 using Datatrace.Shared.Repositories;
+using System.Text.Json.Serialization;
 
 namespace Datatrace.Backend.Services
 {
@@ -210,7 +210,7 @@ namespace Datatrace.Backend.Services
         }
 
         // =========================================================================
-        // MOTOR 2: ENRUTADOR LLM (INTERVIENE CUANDO NINGUNA REGLA COINCIDE)
+        // MOTOR 2: ENRUTADOR LLM CON GROQ (API COMPATIBLE CON OPENAI)
         // =========================================================================
         private async Task<McpQueryResponse> ResolveWithLlmAsync(string prompt, List<TaskTelemetry> records)
         {
@@ -236,57 +236,54 @@ namespace Datatrace.Backend.Services
             {
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
                 
-                // Estructura de payload compatible con la API de Google Gemini
+                // Formato de payload estándar de OpenAI / Groq
                 var payload = new
                 {
-                    contents = new[]
+                    model = _mcpOptions.LlmModel, // ej: "llama-3.3-70b-versatile"
+                    messages = new[]
                     {
-                        new
-                        {
-                            parts = new[]
-                            {
-                                new { text = fullPrompt }
-                            }
-                        }
-                    }
+                        new { role = "system", content = "Eres un asistente experto en telemetría de clústeres Kubernetes." },
+                        new { role = "user", content = fullPrompt }
+                    },
+                    temperature = 0.5
                 };
 
-                // Construir la URL añadiendo la clave de API como parámetro ?key=...
-                string apiUrl = $"{_mcpOptions.LlmApiUrl}?key={_mcpOptions.LlmApiKey}";
+                // Groq usa autenticación Bearer Token en la cabecera (no ?key= en la URL)
+                var request = new HttpRequestMessage(HttpMethod.Post, _mcpOptions.LlmApiUrl);
+                request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _mcpOptions.LlmApiKey);
+                request.Content = JsonContent.Create(payload);
 
-                var response = await _httpClient.PostAsJsonAsync(apiUrl, payload, cts.Token);
+                var response = await _httpClient.SendAsync(request, cts.Token);
+                
+                if (!response.IsSuccessStatusCode)
+                {
+                    string errorContent = await response.Content.ReadAsStringAsync();
+                    Console.WriteLine($"[ERROR GROQ HTTP {(int)response.StatusCode}]: {errorContent}");
+                }
 
                 if (response.IsSuccessStatusCode)
                 {
-                    var jsonDoc = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: cts.Token);
-                    
-                    // Extraer el texto de la respuesta estructurada de Gemini: candidates[0].content.parts[0].text
-                    if (jsonDoc.TryGetProperty("candidates", out var candidates) && candidates.GetArrayLength() > 0)
-                    {
-                        var firstCandidate = candidates[0];
-                        if (firstCandidate.TryGetProperty("content", out var content) &&
-                            content.TryGetProperty("parts", out var parts) &&
-                            parts.GetArrayLength() > 0)
-                        {
-                            string geminiAnswer = parts[0].GetProperty("text").GetString() ?? string.Empty;
+                    var groqResult = await response.Content.ReadFromJsonAsync<GroqApiResponse>(cancellationToken: cts.Token);
+                    string aiText = groqResult?.Choices?[0]?.Message?.Content ?? string.Empty;
 
-                            return new McpQueryResponse
-                            {
-                                Success = true,
-                                RouterUsed = $"Gemini AI ({_mcpOptions.LlmModel})",
-                                Summary = geminiAnswer.Trim(),
-                                Data = new List<HighMemoryTaskDto>()
-                            };
-                        }
+                    if (!string.IsNullOrWhiteSpace(aiText))
+                    {
+                        return new McpQueryResponse
+                        {
+                            Success = true,
+                            RouterUsed = $"Groq AI ({_mcpOptions.LlmModel})",
+                            Summary = aiText.Trim(),
+                            Data = new List<HighMemoryTaskDto>()
+                        };
                     }
                 }
             }
-            catch
+            catch (Exception ex)
             {
-                // Si hay un fallo de red o la API key no es válida, se activa el respaldo analítico
+                Console.WriteLine($"[EXCEPCIÓN GROQ]: {ex.Message}");
             }
 
-            // Respaldo analítico si falla la conexión con Gemini
+            // Respaldo analítico si falla la red o Groq
             double avgCpu = records.Average(r => r.CpuUsagePct);
             double avgRam = records.Average(r => r.RamUsagePct);
             int totalErrors = records.Count(r => r.ExitCode != 0);
@@ -294,10 +291,28 @@ namespace Datatrace.Backend.Services
             return new McpQueryResponse
             {
                 Success = true,
-                RouterUsed = "LLM Fallback (Sin conexión a Gemini)",
+                RouterUsed = "LLM Fallback (Sin conexión a Groq)",
                 Summary = $"[Fallback] La consulta \"{prompt}\" no coincidió con reglas fijas. Análisis sobre {records.Count} registros: CPU media {avgCpu:F1}%, RAM media {avgRam:F1}%, incidencias: {totalErrors}.",
                 Data = new List<HighMemoryTaskDto>()
             };
         }
     }
+public class GroqApiResponse
+    {
+        [JsonPropertyName("choices")]
+        public List<GroqChoice>? Choices { get; set; }
+    }
+
+    public class GroqChoice
+    {
+        [JsonPropertyName("message")]
+        public GroqMessage? Message { get; set; }
+    }
+
+    public class GroqMessage
+    {
+        [JsonPropertyName("content")]
+        public string? Content { get; set; }
+    }    
 }
+
