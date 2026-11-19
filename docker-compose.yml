@@ -1,0 +1,26 @@
+services:
+  datatrace-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: datatrace-project-backend
+    ports:
+      - "5000:5000"
+    volumes:
+      - sqlite_data:/app/data
+    env_file:
+      - .env
+    environment:
+      - ConnectionStrings__DefaultConnection=${CONNECTION_STRING}
+      - PersistenceSettings__DefaultMode=${DEFAULT_MODE}
+      - JwtSettings__SecretKey=${JWT_SECRET_KEY}
+      - JwtSettings__Issuer=${JWT_ISSUER}
+      - JwtSettings__Audience=${JWT_AUDIENCE}
+      - JwtSettings__ExpiryInMinutes=${JWT_EXPIRY_MINUTES}
+      - McpSettings__RoutingMode=${MCP_ROUTING_MODE}
+      - McpSettings__LlmApiUrl=${MCP_LLM_API_URL}
+      - McpSettings__LlmModel=${MCP_LLM_MODEL}
+    restart: unless-stopped
+
+volumes:
+  sqlite_data:
