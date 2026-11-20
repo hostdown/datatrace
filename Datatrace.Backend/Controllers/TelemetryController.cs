@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Datatrace.Backend.Repositories;
 using Datatrace.Backend.Services;
 using Datatrace.Shared.Repositories;
 using Datatrace.Shared.Models;
@@ -9,52 +10,97 @@ namespace Datatrace.Backend.Controllers
     [Authorize]
     [ApiController]
     [Route("api/[controller]")]
-
     public class TelemetryController : ControllerBase
     {
         private readonly CsvImportService _csvImportService;
         private readonly IDataRepository _repository;
+        private readonly ConnectedEfRepository _dbRepository;
+        private readonly DisconnectedDataSetRepository _memoryRepository;
+        private readonly ActivePersistenceState _persistenceState;
 
-        // Inyección de dependencias del servicio de importación y el repositorio activo
-        public TelemetryController(CsvImportService csvImportService, IDataRepository repository)
+        public TelemetryController(
+            CsvImportService csvImportService,
+            IDataRepository repository,
+            ConnectedEfRepository dbRepository,
+            DisconnectedDataSetRepository memoryRepository,
+            ActivePersistenceState persistenceState)
         {
             _csvImportService = csvImportService;
             _repository = repository;
+            _dbRepository = dbRepository;
+            _memoryRepository = memoryRepository;
+            _persistenceState = persistenceState;
         }
 
-        /// <summary>
-        /// Endpoint HTTP POST para subir e importar un archivo CSV de telemetría.
-        /// URL: POST /api/telemetry/upload-csv
-        /// </summary>
-        [HttpPost("upload-csv")]
-        public async Task<IActionResult> UploadCsv(IFormFile file)
+        [HttpPost("mode")]
+        public IActionResult SetPersistenceMode([FromBody] PersistenceModeRequest request)
         {
-            // 1. Validación básica de presencia del archivo
-            if (file == null || file.Length == 0)
+            if (request == null ||
+                (!request.Mode.Equals("Connected", StringComparison.OrdinalIgnoreCase) &&
+                 !request.Mode.Equals("Disconnected", StringComparison.OrdinalIgnoreCase)))
             {
-                return BadRequest(new { Message = "Debe proporcionar un archivo CSV válido y no vacío." });
+                return BadRequest(new { Message = "El modo debe ser 'Connected' (Base de Datos) o 'Disconnected' (Memoria)." });
             }
 
-            // 2. Validación de extensión del archivo
-            if (!file.FileName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
+            _persistenceState.CurrentMode = request.Mode.Equals("Connected", StringComparison.OrdinalIgnoreCase)
+                ? "Connected"
+                : "Disconnected";
+
+            return Ok(new
             {
+                Success = true,
+                PersistenceMode = _persistenceState.CurrentMode,
+                Message = $"Persistencia cambiada a {_persistenceState.CurrentMode}."
+            });
+        }
+
+        [HttpPost("upload-csv")]
+        public async Task<IActionResult> UploadCsv(IFormFile file, [FromQuery] string? target = null)
+        {
+            if (file == null || file.Length == 0)
+                return BadRequest(new { Message = "Debe proporcionar un archivo CSV válido y no vacío." });
+
+            if (!file.FileName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
                 return BadRequest(new { Message = "El archivo subido debe tener extensión .csv." });
-            }
 
             try
             {
-                // 3. Abrir el flujo de lectura del archivo subido sin guardarlo en disco
-                using var stream = file.OpenReadStream();
+                using var memStream = new MemoryStream();
+                await file.CopyToAsync(memStream);
+                memStream.Position = 0;
 
-                // 4. Invocar el servicio de importación masiva
-                int importedCount = await _csvImportService.ImportFromStreamAsync(stream);
+                int importedCount;
+                string destinationLabel;
+
+                if (!string.IsNullOrWhiteSpace(target) && target.Equals("Memory", StringComparison.OrdinalIgnoreCase))
+                {
+                    importedCount = await _csvImportService.ImportFromStreamAsync(memStream, _memoryRepository);
+                    destinationLabel = "Memoria (Disconnected DataSet)";
+                }
+                else if (!string.IsNullOrWhiteSpace(target) && target.Equals("Database", StringComparison.OrdinalIgnoreCase))
+                {
+                    importedCount = await _csvImportService.ImportFromStreamAsync(memStream, _dbRepository);
+                    destinationLabel = "Base de Datos (Connected EF Core)";
+                }
+                else if (!string.IsNullOrWhiteSpace(target) && target.Equals("Both", StringComparison.OrdinalIgnoreCase))
+                {
+                    importedCount = await _csvImportService.ImportFromStreamAsync(memStream, _memoryRepository);
+                    memStream.Position = 0;
+                    await _csvImportService.ImportFromStreamAsync(memStream, _dbRepository);
+                    destinationLabel = "Memoria y Base de Datos";
+                }
+                else
+                {
+                    importedCount = await _csvImportService.ImportFromStreamAsync(memStream, _repository);
+                    destinationLabel = _repository.PersistenceModeName;
+                }
 
                 return Ok(new
                 {
                     Success = true,
                     ImportedRecords = importedCount,
-                    PersistenceMode = _repository.PersistenceModeName,
-                    Message = $"Se han importado exitosamente {importedCount} registros de telemetría."
+                    PersistenceMode = destinationLabel,
+                    Message = $"Importados {importedCount} registros en {destinationLabel}."
                 });
             }
             catch (Exception ex)
@@ -63,10 +109,6 @@ namespace Datatrace.Backend.Controllers
             }
         }
 
-        /// <summary>
-        /// Endpoint HTTP GET para obtener todos los registros de telemetría guardados.
-        /// URL: GET /api/telemetry
-        /// </summary>
         [HttpGet]
         public async Task<IActionResult> GetAll()
         {
@@ -79,7 +121,6 @@ namespace Datatrace.Backend.Controllers
             });
         }
 
-        // GET /api/telemetry/{id} - Leer un registro por ID
         [HttpGet("{id}")]
         public async Task<IActionResult> GetById(int id)
         {
@@ -88,17 +129,16 @@ namespace Datatrace.Backend.Controllers
             if (record == null) return NotFound(new { message = $"Registro con ID {id} no encontrado." });
             return Ok(record);
         }
-        // POST /api/telemetry - Crear un nuevo registro
+
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] TaskTelemetry newRecord)
         {
             if (newRecord == null) return BadRequest("Datos de telemetría inválidos.");
-            
+
             await _repository.AddAsync(newRecord);
             return Ok(new { success = true, message = "Registro creado con éxito.", data = newRecord });
         }
 
-        // PUT /api/telemetry/{id} - Actualizar un registro existente
         [HttpPut("{id}")]
         public async Task<IActionResult> Update(int id, [FromBody] TaskTelemetry updatedRecord)
         {
@@ -110,9 +150,13 @@ namespace Datatrace.Backend.Controllers
             existing.ClusterNode = updatedRecord.ClusterNode;
             existing.Namespace = updatedRecord.Namespace;
             existing.ContainerImage = updatedRecord.ContainerImage;
-            existing.CpuUsagePct = updatedRecord.CpuUsagePct;
-            existing.RamUsagePct = updatedRecord.RamUsagePct;
+            existing.Timestamp = updatedRecord.Timestamp;
             existing.ExecutionTimeSeconds = updatedRecord.ExecutionTimeSeconds;
+            existing.CpuLimitVCpu = updatedRecord.CpuLimitVCpu;
+            existing.CpuUsagePct = updatedRecord.CpuUsagePct;
+            existing.RamLimitMb = updatedRecord.RamLimitMb;
+            existing.RamUsageMb = updatedRecord.RamUsageMb;
+            existing.RamUsagePct = updatedRecord.RamUsagePct;
             existing.Status = updatedRecord.Status;
             existing.ExitCode = updatedRecord.ExitCode;
 
@@ -120,7 +164,6 @@ namespace Datatrace.Backend.Controllers
             return Ok(new { success = true, message = $"Registro ID {id} actualizado con éxito." });
         }
 
-        // DELETE /api/telemetry/{id} - Eliminar un registro
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(int id)
         {
@@ -132,5 +175,9 @@ namespace Datatrace.Backend.Controllers
             return Ok(new { success = true, message = $"Registro ID {id} eliminado con éxito." });
         }
     }
-    
+
+    public class PersistenceModeRequest
+    {
+        public string Mode { get; set; } = string.Empty;
+    }
 }

@@ -1,14 +1,15 @@
 using System;
 using System.Windows;
+using System.Windows.Controls;
 using Datatrace.Wpf.Services;
 
-namespace Datatrace.Wpf;
+namespace Datatrace.Wpf.Views;
 
-public partial class LlmWindow : Window
+public partial class McpView : UserControl
 {
     private readonly ApiService _apiService;
 
-    public LlmWindow(ApiService apiService)
+    public McpView(ApiService apiService)
     {
         InitializeComponent();
         _apiService = apiService;
@@ -19,33 +20,27 @@ public partial class LlmWindow : Window
         var prompt = PromptTextBox.Text.Trim();
         if (string.IsNullOrWhiteSpace(prompt))
         {
-            LlmStatusTextBlock.Text = "Escribe primero una pregunta antes de enviar.";
+            McpStatusTextBlock.Text = "Escribe una pregunta antes de enviar.";
             return;
         }
 
         SendPromptButton.IsEnabled = false;
-        LlmStatusTextBlock.Text = "Procesando consulta con el enrutador MCP / LLM...";
+        McpStatusTextBlock.Text = "Procesando consulta en el servidor MCP...";
 
         try
         {
             var (success, answer, info) = await _apiService.PostMcpQueryAsync(prompt);
-
-            if (ResponseTextBox.Text.StartsWith("Escribe una pregunta arriba"))
-                ResponseTextBox.Clear();
-
             ResponseTextBox.AppendText($"[TÚ]: {prompt}\n\n");
             ResponseTextBox.AppendText($"[IA - {info}]:\n{answer}\n");
             ResponseTextBox.AppendText("------------------------------------------------------------\n\n");
             ResponseTextBox.ScrollToEnd();
 
             PromptTextBox.Clear();
-            LlmStatusTextBlock.Text = success
-                ? $"Consulta completada ({info})."
-                : $"Aviso del servidor ({info}).";
+            McpStatusTextBlock.Text = success ? $"Respuesta recibida ({info})." : $"Aviso ({info}).";
         }
         catch (Exception ex)
         {
-            LlmStatusTextBlock.Text = $"Error al consultar el LLM: {ex.Message}";
+            McpStatusTextBlock.Text = $"Error al consultar MCP: {ex.Message}";
         }
         finally
         {
@@ -56,6 +51,6 @@ public partial class LlmWindow : Window
     private void ClearChatButton_Click(object sender, RoutedEventArgs e)
     {
         ResponseTextBox.Clear();
-        LlmStatusTextBlock.Text = "Historial limpiado.";
+        McpStatusTextBlock.Text = "Historial limpiado.";
     }
 }

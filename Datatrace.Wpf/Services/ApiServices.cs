@@ -12,6 +12,8 @@ public class ApiService
     private readonly HttpClient _httpClient;
     private string? _jwtToken;
 
+    public string CurrentUser { get; private set; } = string.Empty;
+
     public ApiService(string baseUrl = "http://localhost:5000")
     {
         _httpClient = new HttpClient
@@ -30,6 +32,7 @@ public class ApiService
     public void ClearToken()
     {
         _jwtToken = null;
+        CurrentUser = string.Empty;
         _httpClient.DefaultRequestHeaders.Authorization = null;
     }
 
@@ -59,7 +62,16 @@ public class ApiService
         response.EnsureSuccessStatusCode();
     }
 
-    public async Task<string> UploadCsvAsync(string filePath, string endpoint = "api/telemetry/upload-csv")
+    public async Task SetPersistenceModeAsync(string mode)
+    {
+        var response = await _httpClient.PostAsJsonAsync("api/telemetry/mode", new { Mode = mode });
+        var rawBody = await response.Content.ReadAsStringAsync();
+
+        if (!response.IsSuccessStatusCode)
+            throw new HttpRequestException($"Error {(int)response.StatusCode}: {rawBody}");
+    }
+
+    public async Task<string> UploadCsvAsync(string filePath, string target = "Database")
     {
         using var form = new MultipartFormDataContent();
         await using var fileStream = File.OpenRead(filePath);
@@ -68,12 +80,17 @@ public class ApiService
 
         form.Add(streamContent, "file", Path.GetFileName(filePath));
 
-        var response = await _httpClient.PostAsync(endpoint, form);
+        var response = await _httpClient.PostAsync($"api/telemetry/upload-csv?target={target}", form);
         var rawBody = await response.Content.ReadAsStringAsync();
 
         if (!response.IsSuccessStatusCode)
-        {
             throw new HttpRequestException($"Error {(int)response.StatusCode}: {rawBody}");
+
+        using var doc = JsonDocument.Parse(rawBody);
+        if (doc.RootElement.TryGetProperty("message", out var msg) ||
+            doc.RootElement.TryGetProperty("Message", out msg))
+        {
+            return msg.GetString() ?? rawBody;
         }
 
         return rawBody;
@@ -85,17 +102,15 @@ public class ApiService
         var rawBody = await response.Content.ReadAsStringAsync();
 
         if (!response.IsSuccessStatusCode)
-        {
             return (false, $"Error {(int)response.StatusCode}: {rawBody}", "Error HTTP");
-        }
 
         using var doc = JsonDocument.Parse(rawBody);
         var root = doc.RootElement;
 
         bool success = true;
         string? error = null;
-        string? answer = null;
-        string? routeInfo = null;
+        string? summary = null;
+        string? routerUsed = null;
 
         foreach (var prop in root.EnumerateObject())
         {
@@ -103,24 +118,16 @@ public class ApiService
                 success = prop.Value.GetBoolean();
             else if (prop.Name.Equals("Error", StringComparison.OrdinalIgnoreCase) && prop.Value.ValueKind == JsonValueKind.String)
                 error = prop.Value.GetString();
-            else if ((prop.Name.Equals("Answer", StringComparison.OrdinalIgnoreCase)
-                   || prop.Name.Equals("Response", StringComparison.OrdinalIgnoreCase)
-                   || prop.Name.Equals("Message", StringComparison.OrdinalIgnoreCase)
-                   || prop.Name.Equals("Result", StringComparison.OrdinalIgnoreCase)
-                   || prop.Name.Equals("Content", StringComparison.OrdinalIgnoreCase))
-                   && prop.Value.ValueKind == JsonValueKind.String)
-                answer ??= prop.Value.GetString();
-            else if ((prop.Name.Equals("RoutingMode", StringComparison.OrdinalIgnoreCase)
-                   || prop.Name.Equals("Source", StringComparison.OrdinalIgnoreCase)
-                   || prop.Name.Equals("Provider", StringComparison.OrdinalIgnoreCase))
-                   && prop.Value.ValueKind == JsonValueKind.String)
-                routeInfo ??= prop.Value.GetString();
+            else if (prop.Name.Equals("Summary", StringComparison.OrdinalIgnoreCase) && prop.Value.ValueKind == JsonValueKind.String)
+                summary = prop.Value.GetString();
+            else if (prop.Name.Equals("RouterUsed", StringComparison.OrdinalIgnoreCase) && prop.Value.ValueKind == JsonValueKind.String)
+                routerUsed = prop.Value.GetString();
         }
 
         if (!success)
-            return (false, error ?? "El servidor MCP devolvió un error sin detalle.", routeInfo ?? "MCP");
+            return (false, error ?? "El servidor MCP devolvió un error sin detalle.", routerUsed ?? "MCP");
 
-        return (true, answer ?? rawBody, routeInfo ?? "MCP / LLM");
+        return (true, summary ?? rawBody, routerUsed ?? "MCP");
     }
 
     public async Task<(bool Success, string Detail)> LoginAsync(string username, string password, string loginEndpoint = "api/login")
@@ -145,7 +152,8 @@ public class ApiService
             return (false, $"Respuesta 200 sin token válido: {rawBody}");
         }
 
+        CurrentUser = username;
         SetToken(result.Token);
-        return (true, "Autenticación correcta. Token JWT aplicado a HttpClient.");
+        return (true, "Token JWT obtenido correctamente.");
     }
 }

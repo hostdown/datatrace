@@ -21,7 +21,7 @@ builder.Services.Configure<McpOptions>(builder.Configuration.GetSection("McpSett
 builder.Services.AddHttpClient<McpRouterService>()
     .AddPolicyHandler(GetRetryPolicy());
 
-// 2. BASE DE DATOS SQLITE
+// 2. BASE DE DATOS SQLITE / EF CORE
 string connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? "Data Source=/app/data/datatrace.db";
 
@@ -31,18 +31,19 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddScoped<JwtTokenService>();
 builder.Services.AddScoped<CsvImportService>();
 
-// 3. INYECCIÓN DE DEPENDENCIAS DEL REPOSITORIO
-string defaultMode = builder.Configuration["PersistenceSettings:DefaultMode"] ?? "Disconnected";
-if (defaultMode.Equals("Connected", StringComparison.OrdinalIgnoreCase))
+// 3. REPOSITORIOS DUALES (MEMORIA Y BASE DE DATOS) + ESTADO ACTIVO EN CALIENTE
+string defaultMode = builder.Configuration["PersistenceSettings:DefaultMode"] ?? "Connected";
+builder.Services.AddSingleton(new ActivePersistenceState(defaultMode));
+builder.Services.AddScoped<ConnectedEfRepository>();
+builder.Services.AddSingleton<DisconnectedDataSetRepository>();
+
+builder.Services.AddScoped<IDataRepository>(sp =>
 {
-    builder.Services.AddScoped<IDataRepository, ConnectedEfRepository>();
-    Console.WriteLine("[CONFIGURACIÓN PERSISTENCIA] -> Repositorio Activo: Connected (EF Core / SQLite)");
-}
-else
-{
-    builder.Services.AddSingleton<IDataRepository, DisconnectedDataSetRepository>();
-    Console.WriteLine("[CONFIGURACIÓN PERSISTENCIA] -> Repositorio Activo: Disconnected (DataSet en memoria)");
-}
+    var state = sp.GetRequiredService<ActivePersistenceState>();
+    return state.CurrentMode.Equals("Connected", StringComparison.OrdinalIgnoreCase)
+        ? sp.GetRequiredService<ConnectedEfRepository>()
+        : sp.GetRequiredService<DisconnectedDataSetRepository>();
+});
 
 // 4. AUTENTICACIÓN JWT
 var jwtSettings = builder.Configuration.GetSection("JwtSettings").Get<JwtOptions>();
@@ -74,19 +75,16 @@ builder.Services.AddControllers();
 
 var app = builder.Build();
 
-// Crear automáticamente la base de datos y la tabla TaskTelemetry si aún no existen
+// Crear tablas automáticamente si aún no existen
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     db.Database.EnsureCreated();
 }
 
-// 5. ACTIVAR MIDDLEWARES DE SEGURIDAD
 app.UseAuthentication();
 app.UseAuthorization();
-
 app.MapControllers();
-
 app.Run();
 
 static IAsyncPolicy<HttpResponseMessage> GetRetryPolicy()
@@ -99,7 +97,7 @@ static IAsyncPolicy<HttpResponseMessage> GetRetryPolicy()
             sleepDurationProvider: attempt => TimeSpan.FromSeconds(Math.Pow(2, attempt)),
             onRetry: (outcome, timespan, retryCount, context) =>
             {
-                Console.WriteLine($"[WARNING] Error temporal ({outcome.Result?.StatusCode}). Reintento {retryCount} en {timespan.TotalSeconds} segundos...");
+                Console.WriteLine($"[WARNING] Error temporal ({outcome.Result?.StatusCode}). Reintento {retryCount} en {timespan.TotalSeconds}s...");
             }
         );
 }

@@ -4,10 +4,12 @@ using Datatrace.Shared.Repositories;
 
 namespace Datatrace.Backend.Services
 {
-    /// <summary>
-    /// Servicio encargado de parsear archivos CSV de telemetría e insertarlos
-    /// en lote mediante el repositorio de datos activo (Principio OCP).
-    /// </summary>
+    public class ActivePersistenceState
+    {
+        public string CurrentMode { get; set; }
+        public ActivePersistenceState(string initialMode) => CurrentMode = initialMode;
+    }
+
     public class CsvImportService
     {
         private readonly IDataRepository _repository;
@@ -17,37 +19,28 @@ namespace Datatrace.Backend.Services
             _repository = repository;
         }
 
-        /// <summary>
-        /// Lee un Stream de datos en formato CSV, convierte cada fila en un objeto TaskTelemetry
-        /// y realiza la inserción masiva en el repositorio.
-        /// </summary>
-        /// <param name="csvStream">Flujo de lectura del archivo CSV (desde archivo local o subida por API).</param>
-        /// <returns>El número total de registros importados con éxito.</returns>
-        public async Task<int> ImportFromStreamAsync(Stream csvStream)
+        public Task<int> ImportFromStreamAsync(Stream csvStream)
+            => ImportFromStreamAsync(csvStream, _repository);
+
+        public async Task<int> ImportFromStreamAsync(Stream csvStream, IDataRepository targetRepository)
         {
             var itemsToImport = new List<TaskTelemetry>();
 
-            using (var reader = new StreamReader(csvStream))
+            using (var reader = new StreamReader(csvStream, leaveOpen: true))
             {
-                // 1. Leer la primera línea (cabecera del CSV) para omitirla
                 string? headerLine = await reader.ReadLineAsync();
                 if (headerLine == null)
-                {
-                    return 0; // El archivo está vacío
-                }
+                    return 0;
 
                 string? line;
                 int lineNumber = 1;
 
-                // 2. Procesar el archivo línea por línea de forma asíncrona
                 while ((line = await reader.ReadLineAsync()) != null)
                 {
                     lineNumber++;
                     if (string.IsNullOrWhiteSpace(line)) continue;
 
                     var fields = line.Split(',');
-
-                    // Validar que la fila contenga al menos los 13 campos requeridos
                     if (fields.Length < 13)
                     {
                         Console.WriteLine($"[CSV PARSER WARNING] Fila {lineNumber} omitida por columnas insuficientes.");
@@ -56,7 +49,6 @@ namespace Datatrace.Backend.Services
 
                     try
                     {
-                        // 3. Mapeo de campos convirtiendo tipos con CultureInfo.InvariantCulture (para evitar fallos con los puntos decimales)
                         var item = new TaskTelemetry
                         {
                             TaskId = fields[0].Trim(),
@@ -78,15 +70,14 @@ namespace Datatrace.Backend.Services
                     }
                     catch (Exception ex)
                     {
-                        Console.WriteLine($"[CSV PARSER ERROR] Error al parsear la fila {lineNumber}: {ex.Message}");
+                        Console.WriteLine($"[CSV PARSER ERROR] Fila {lineNumber}: {ex.Message}");
                     }
                 }
             }
 
-            // 4. Si se parsearon registros válidos, los insertamos masivamente en el repositorio activo
             if (itemsToImport.Count > 0)
             {
-                await _repository.ImportBatchAsync(itemsToImport);
+                await targetRepository.ImportBatchAsync(itemsToImport);
             }
 
             return itemsToImport.Count;

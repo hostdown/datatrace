@@ -29,8 +29,8 @@ namespace Datatrace.Backend.Controllers
                 });
             }
 
-            var result = await _mcpRouterService.ProcessPromptAsync(request.Prompt);
-            return Ok(result);
+            var result = await _mcpRouterService.ProcessPromptAsync(request.Prompt, request.RoutingMode);
+            return Ok(result);  
         }
     }
 }

@@ -1,0 +1,55 @@
+<UserControl x:Class="Datatrace.Wpf.Views.McpView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0"
+                   Text="Escribe tu consulta en lenguaje natural:"
+                   FontWeight="SemiBold"
+                   Margin="0,0,0,6"/>
+
+        <TextBox x:Name="PromptTextBox"
+                 Grid.Row="1"
+                 Height="60"
+                 Padding="8"
+                 TextWrapping="Wrap"
+                 AcceptsReturn="True"
+                 VerticalScrollBarVisibility="Auto"
+                 Margin="0,0,0,8"/>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,8">
+            <Button x:Name="SendPromptButton"
+                    Content="Enviar consulta MCP"
+                    Padding="12,5"
+                    Margin="0,0,8,0"
+                    FontWeight="SemiBold"
+                    Background="#2563EB"
+                    Foreground="White"
+                    BorderThickness="0"
+                    Click="SendPromptButton_Click"/>
+            <Button Content="Limpiar historial" Padding="10,5" Click="ClearChatButton_Click"/>
+        </StackPanel>
+
+        <TextBox x:Name="ResponseTextBox"
+                 Grid.Row="3"
+                 Padding="10"
+                 IsReadOnly="True"
+                 TextWrapping="Wrap"
+                 VerticalScrollBarVisibility="Auto"
+                 Background="#F8FAFC"
+                 FontSize="13"/>
+
+        <TextBlock x:Name="McpStatusTextBlock"
+                   Grid.Row="4"
+                   Margin="0,8,0,0"
+                   FontWeight="SemiBold"
+                   Text="Listo para consultar al servidor MCP."/>
+    </Grid>
+</UserControl>

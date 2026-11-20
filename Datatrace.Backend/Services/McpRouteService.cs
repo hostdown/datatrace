@@ -9,7 +9,7 @@ namespace Datatrace.Backend.Services
 {
     /// <summary>
     /// Implementa el doble enrutador MCP (Reglas con LINQ primero, LLM como alternativa)
-    /// siguiendo la configuración definida en appsettings.json.
+    /// siguiendo la configuración definida en appsettings.json o el modo enviado por el cliente.
     /// </summary>
     public class McpRouterService
     {
@@ -27,7 +27,7 @@ namespace Datatrace.Backend.Services
             _httpClient = httpClient;
         }
 
-        public async Task<McpQueryResponse> ProcessPromptAsync(string prompt)
+        public async Task<McpQueryResponse> ProcessPromptAsync(string prompt, string? overrideMode = null)
         {
             if (string.IsNullOrWhiteSpace(prompt))
             {
@@ -52,7 +52,9 @@ namespace Datatrace.Backend.Services
                 };
             }
 
-            string mode = _mcpOptions.RoutingMode;
+            string mode = !string.IsNullOrWhiteSpace(overrideMode)
+                ? overrideMode
+                : _mcpOptions.RoutingMode;
 
             // 2. FASE 1: Enrutador basado en reglas (si el modo es "Hybrid" o "RulesOnly")
             if (mode.Equals("Hybrid", StringComparison.OrdinalIgnoreCase) ||
@@ -72,7 +74,7 @@ namespace Datatrace.Backend.Services
                     {
                         Success = true,
                         RouterUsed = "Rule-Based Router (Sin coincidencia)",
-                        Summary = "Ninguna regla predefinida coincide con tu consulta y el enrutador LLM está desactivado en appsettings.json.",
+                        Summary = "Ninguna regla predefinida coincide con tu consulta y el enrutador LLM está desactivado.",
                         Data = new List<HighMemoryTaskDto>()
                     };
                 }
@@ -235,11 +237,10 @@ namespace Datatrace.Backend.Services
             try
             {
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-                
-                // Formato de payload estándar de OpenAI / Groq
+
                 var payload = new
                 {
-                    model = _mcpOptions.LlmModel, // ej: "llama-3.3-70b-versatile"
+                    model = _mcpOptions.LlmModel,
                     messages = new[]
                     {
                         new { role = "system", content = "Eres un asistente experto en telemetría de clústeres Kubernetes." },
@@ -248,13 +249,12 @@ namespace Datatrace.Backend.Services
                     temperature = 0.5
                 };
 
-                // Groq usa autenticación Bearer Token en la cabecera (no ?key= en la URL)
                 var request = new HttpRequestMessage(HttpMethod.Post, _mcpOptions.LlmApiUrl);
                 request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _mcpOptions.LlmApiKey);
                 request.Content = JsonContent.Create(payload);
 
                 var response = await _httpClient.SendAsync(request, cts.Token);
-                
+
                 if (!response.IsSuccessStatusCode)
                 {
                     string errorContent = await response.Content.ReadAsStringAsync();
@@ -297,7 +297,8 @@ namespace Datatrace.Backend.Services
             };
         }
     }
-public class GroqApiResponse
+
+    public class GroqApiResponse
     {
         [JsonPropertyName("choices")]
         public List<GroqChoice>? Choices { get; set; }
@@ -313,6 +314,5 @@ public class GroqApiResponse
     {
         [JsonPropertyName("content")]
         public string? Content { get; set; }
-    }    
+    }
 }
-
