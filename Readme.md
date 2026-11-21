@@ -315,3 +315,12 @@ El fichero .env (junto con docker-compose.yml) se utiliza para entornos de produ
 El sistema de configuración de ASP.NET Core tiene una jerarquía de prioridades muy potente: las variables de entorno que recibe el contenedor anulan y reemplazan lo que hay escrito en appsettings.json.
 
 Cuando en el docker-compose.yml mapeamos las variables con doble guion bajo (por ejemplo, - JwtSettings__SecretKey=${JWT_SECRET_KEY}), le estamos diciendo a la aplicación: "Ignora el secreto que tengas escrito en el appsettings.json y usa el valor seguro que viene del fichero .env oculto".
+
+
+
+
+
+
+
+PARA ARRANCAR EL SERVICIO EN CONSOLA:
+dotnet run --project Datatrace.ConsoleApp\Datatrace.ConsoleApp.csproj

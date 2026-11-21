@@ -1,0 +1,188 @@
+<UserControl x:Class="Datatrace.Wpf.Views.MasterDetailView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="12">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="1.25*"/>
+            <ColumnDefinition Width="12"/>
+            <ColumnDefinition Width="1*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- PANEL IZQUIERDO: VISTA MASTER -->
+        <Grid Grid.Column="0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                <TextBlock Text="Vista Master (Registros)"
+                           FontSize="14"
+                           FontWeight="Bold"
+                           VerticalAlignment="Center"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="RefreshButton"
+                            Content="Refrescar"
+                            Padding="10,4"
+                            Margin="0,0,6,0"
+                            Click="RefreshButton_Click"/>
+                    <Button x:Name="NewRecordButton"
+                            Content="+ Nuevo"
+                            Padding="10,4"
+                            Margin="0,0,6,0"
+                            Background="#2563EB"
+                            Foreground="White"
+                            BorderThickness="0"
+                            Click="NewRecordButton_Click"/>
+                    <Button x:Name="DeleteButton"
+                            Content="Eliminar"
+                            Padding="10,4"
+                            Background="#DC2626"
+                            Foreground="White"
+                            BorderThickness="0"
+                            Click="DeleteButton_Click"/>
+                </StackPanel>
+            </DockPanel>
+
+            <DataGrid x:Name="MasterDataGrid"
+                      Grid.Row="1"
+                      AutoGenerateColumns="False"
+                      IsReadOnly="True"
+                      CanUserAddRows="False"
+                      SelectionMode="Single"
+                      SelectionChanged="MasterDataGrid_SelectionChanged">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="45"/>
+                    <DataGridTextColumn Header="TaskID" Binding="{Binding TaskId}" Width="105"/>
+                    <DataGridTextColumn Header="Nodo" Binding="{Binding ClusterNode}" Width="120"/>
+                    <DataGridTextColumn Header="CPU %" Binding="{Binding CpuUsagePct}" Width="65"/>
+                    <DataGridTextColumn Header="RAM %" Binding="{Binding RamUsagePct}" Width="65"/>
+                    <DataGridTextColumn Header="Estado" Binding="{Binding Status}" Width="*"/>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <TextBlock x:Name="MasterStatusTextBlock"
+                       Grid.Row="2"
+                       Margin="0,8,0,0"
+                       FontWeight="SemiBold"
+                       TextWrapping="Wrap"
+                       Text="Cargando registros..."/>
+        </Grid>
+
+        <!-- PANEL DERECHO: VISTA DETAIL -->
+        <Border Grid.Column="2" Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="12">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <TextBlock x:Name="DetailHeaderTextBlock"
+                           Grid.Row="0"
+                           Text="Vista Detail - Nuevo Registro"
+                           FontSize="14"
+                           FontWeight="Bold"
+                           Foreground="#0F172A"
+                           Margin="0,0,0,10"/>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,0,8">
+                            <TextBlock Text="TaskID" FontSize="11" FontWeight="SemiBold"/>
+                            <TextBox x:Name="TaskIdBox" Padding="4"/>
+                        </StackPanel>
+                        <StackPanel Grid.Row="0" Grid.Column="2" Margin="0,0,0,8">
+                            <TextBlock Text="ClusterNode" FontSize="11" FontWeight="SemiBold"/>
+                            <TextBox x:Name="ClusterNodeBox" Padding="4"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,0,8">
+                            <TextBlock Text="Namespace" FontSize="11" FontWeight="SemiBold"/>
+                            <TextBox x:Name="NamespaceBox" Padding="4"/>
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,0,0,8">
+                            <TextBlock Text="ContainerImage" FontSize="11" FontWeight="SemiBold"/>
+                            <TextBox x:Name="ContainerImageBox" Padding="4"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,0,0,8">
+                            <TextBlock Text="Timestamp (UTC)" FontSize="11" FontWeight="SemiBold"/>
+                            <TextBox x:Name="TimestampBox" Padding="4"/>
+                        </StackPanel>
+                        <StackPanel Grid.Row="2" Grid.Column="2" Margin="0,0,0,8">
+                            <TextBlock Text="ExecutionTime (s)" FontSize="11" FontWeight="SemiBold"/>
+                            <TextBox x:Name="ExecTimeBox" Padding="4"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="3" Grid.Column="0" Margin="0,0,0,8">
+                            <TextBlock Text="CPU Limit (vCPU)" FontSize="11" FontWeight="SemiBold"/>
+                            <TextBox x:Name="CpuLimitBox" Padding="4"/>
+                        </StackPanel>
+                        <StackPanel Grid.Row="3" Grid.Column="2" Margin="0,0,0,8">
+                            <TextBlock Text="CPU Usage (%)" FontSize="11" FontWeight="SemiBold"/>
+                            <TextBox x:Name="CpuUsageBox" Padding="4"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="4" Grid.Column="0" Margin="0,0,0,8">
+                            <TextBlock Text="RAM Limit (MB)" FontSize="11" FontWeight="SemiBold"/>
+                            <TextBox x:Name="RamLimitBox" Padding="4"/>
+                        </StackPanel>
+                        <StackPanel Grid.Row="4" Grid.Column="2" Margin="0,0,0,8">
+                            <TextBlock Text="RAM Usage (MB)" FontSize="11" FontWeight="SemiBold"/>
+                            <TextBox x:Name="RamUsageMbBox" Padding="4"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="5" Grid.Column="0" Margin="0,0,0,8">
+                            <TextBlock Text="RAM Usage (%)" FontSize="11" FontWeight="SemiBold"/>
+                            <TextBox x:Name="RamUsagePctBox" Padding="4"/>
+                        </StackPanel>
+                        <StackPanel Grid.Row="5" Grid.Column="2" Margin="0,0,0,8">
+                            <TextBlock Text="ExitCode" FontSize="11" FontWeight="SemiBold"/>
+                            <TextBox x:Name="ExitCodeBox" Padding="4"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,0,0,8">
+                            <TextBlock Text="Status" FontSize="11" FontWeight="SemiBold"/>
+                            <TextBox x:Name="StatusBox" Padding="4"/>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+
+                <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,10,0,0">
+                    <Button x:Name="InsertButton"
+                            Content="Insertar Nuevo"
+                            Padding="10,6"
+                            Margin="0,0,8,0"
+                            Background="#16A34A"
+                            Foreground="White"
+                            BorderThickness="0"
+                            FontWeight="SemiBold"
+                            Click="InsertButton_Click"/>
+
+                    <Button x:Name="UpdateButton"
+                            Content="Guardar Edición"
+                            Padding="10,6"
+                            IsEnabled="False"
+                            Click="UpdateButton_Click"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

@@ -3,6 +3,7 @@ namespace Datatrace.Shared.DTOs
     public class McpQueryRequest
     {
         public string Prompt { get; set; } = string.Empty;
+        public string? RoutingMode { get; set; }
     }
 
     public class McpQueryResponse
