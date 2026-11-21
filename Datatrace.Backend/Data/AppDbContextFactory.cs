@@ -1,7 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
-using Microsoft.Extensions.Configuration;
-using System.IO;
 
 namespace Datatrace.Backend.Data
 {
@@ -9,20 +7,15 @@ namespace Datatrace.Backend.Data
     {
         public AppDbContext CreateDbContext(string[] args)
         {
-            var configuration = new ConfigurationBuilder()
-                .SetBasePath(Directory.GetCurrentDirectory())
-                .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
-                .Build();
+            var optionsBuilder = new DbContextOptionsBuilder<AppDbContext>();
 
-            var builder = new DbContextOptionsBuilder<AppDbContext>();
-            
-            // Lee la cadena de conexión de SQLite desde appsettings.json
-            var connectionString = configuration.GetConnectionString("DefaultConnection") 
-                ?? "Data Source=datatrace.db";
+            var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")
+                ?? "Server=localhost;Port=3306;Database=datatrace_db;User=datatrace_user;Password=DatatraceUser2026!;";
 
-            builder.UseSqlite(connectionString);
+            var serverVersion = new MySqlServerVersion(new Version(8, 0, 0));
+            optionsBuilder.UseMySql(connectionString, serverVersion);
 
-            return new AppDbContext(builder.Options);
+            return new AppDbContext(optionsBuilder.Options);
         }
     }
 }

@@ -1,17 +1,40 @@
 services:
+  datatrace-mysql:
+    image: mysql:8.0
+    container_name: datatrace-project-mysql
+    env_file:
+      - .env
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 15s
+    restart: unless-stopped
+
   datatrace-api:
     build:
       context: .
       dockerfile: Dockerfile
     container_name: datatrace-project-backend
+    depends_on:
+      datatrace-mysql:
+        condition: service_healthy
     ports:
       - "5000:5000"
-    volumes:
-      - sqlite_data:/app/data
     env_file:
       - .env
     environment:
-      - ConnectionStrings__DefaultConnection=${CONNECTION_STRING}
+      - ConnectionStrings__DefaultConnection=Server=datatrace-mysql;Port=3306;Database=${MYSQL_DATABASE};User=${MYSQL_USER};Password=${MYSQL_PASSWORD};
       - PersistenceSettings__DefaultMode=${DEFAULT_MODE}
       - JwtSettings__SecretKey=${JWT_SECRET_KEY}
       - JwtSettings__Issuer=${JWT_ISSUER}
@@ -24,4 +47,4 @@ services:
     restart: unless-stopped
 
 volumes:
-  sqlite_data:
+  mysql_data:

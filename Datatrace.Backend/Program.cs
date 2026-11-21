@@ -12,7 +12,7 @@ using Polly.Extensions.Http;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// 1. PATRÓN OPTIONS
+// 1. PATRÓN OPTIONS (Alimentado desde variables de entorno / .env)
 builder.Services.Configure<PersistenceOptions>(
     builder.Configuration.GetSection("PersistenceSettings"));
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("JwtSettings"));
@@ -21,12 +21,21 @@ builder.Services.Configure<McpOptions>(builder.Configuration.GetSection("McpSett
 builder.Services.AddHttpClient<McpRouterService>()
     .AddPolicyHandler(GetRetryPolicy());
 
-// 2. BASE DE DATOS SQLITE / EF CORE
+// 2. BASE DE DATOS MYSQL / EF CORE
 string connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? "Data Source=/app/data/datatrace.db";
+    ?? throw new InvalidOperationException("Falta configurar ConnectionStrings:DefaultConnection en las variables de entorno.");
+
+if (string.IsNullOrWhiteSpace(connectionString))
+    throw new InvalidOperationException("ConnectionStrings:DefaultConnection está vacía. Revisa el archivo .env.");
+
+var serverVersion = new MySqlServerVersion(new Version(8, 0, 0));
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlite(connectionString));
+    options.UseMySql(connectionString, serverVersion, mySqlOptions =>
+        mySqlOptions.EnableRetryOnFailure(
+            maxRetryCount: 5,
+            maxRetryDelay: TimeSpan.FromSeconds(5),
+            errorNumbersToAdd: null)));
 
 builder.Services.AddScoped<JwtTokenService>();
 builder.Services.AddScoped<CsvImportService>();
@@ -46,8 +55,13 @@ builder.Services.AddScoped<IDataRepository>(sp =>
 });
 
 // 4. AUTENTICACIÓN JWT
-var jwtSettings = builder.Configuration.GetSection("JwtSettings").Get<JwtOptions>();
-var key = Encoding.UTF8.GetBytes(jwtSettings?.SecretKey ?? "Datatrace_Clave_Secreta_Super_Segura_2026_JWT_Key!");
+var jwtSettings = builder.Configuration.GetSection("JwtSettings").Get<JwtOptions>()
+    ?? throw new InvalidOperationException("Falta configurar JwtSettings en las variables de entorno.");
+
+if (string.IsNullOrWhiteSpace(jwtSettings.SecretKey))
+    throw new InvalidOperationException("JwtSettings:SecretKey está vacía. Revisa el archivo .env.");
+
+var key = Encoding.UTF8.GetBytes(jwtSettings.SecretKey);
 
 builder.Services.AddAuthentication(options =>
 {
@@ -63,9 +77,9 @@ builder.Services.AddAuthentication(options =>
         ValidateIssuerSigningKey = true,
         IssuerSigningKey = new SymmetricSecurityKey(key),
         ValidateIssuer = true,
-        ValidIssuer = jwtSettings?.Issuer,
+        ValidIssuer = jwtSettings.Issuer,
         ValidateAudience = true,
-        ValidAudience = jwtSettings?.Audience,
+        ValidAudience = jwtSettings.Audience,
         ValidateLifetime = true,
         ClockSkew = TimeSpan.Zero
     };
@@ -75,11 +89,23 @@ builder.Services.AddControllers();
 
 var app = builder.Build();
 
-// Crear tablas automáticamente si aún no existen
+// Crear tablas automáticamente en MySQL con reintento ante arranque en frío
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    db.Database.EnsureCreated();
+    for (int attempt = 1; attempt <= 5; attempt++)
+    {
+        try
+        {
+            db.Database.EnsureCreated();
+            break;
+        }
+        catch (Exception ex) when (attempt < 5)
+        {
+            Console.WriteLine($"[MYSQL INIT] Esperando a MySQL (intento {attempt}/5): {ex.Message}");
+            Thread.Sleep(3000);
+        }
+    }
 }
 
 app.UseAuthentication();
