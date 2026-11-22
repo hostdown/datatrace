@@ -1,4 +1,0 @@
-TaskId,ClusterNode,Namespace,ContainerImage,Timestamp,ExecutionTimeSeconds,CpuLimitVCpu,CpuUsagePct,RamLimitMb,RamUsageMb,RamUsagePct,Status,ExitCode
-task-001,node-aws-01,production,redis:7-alpine,2026-11-10T08:30:00Z,12.5,2.0,45.2,2048.0,512.0,25.0,Finished,0
-task-002,node-aws-02,production,nginx:latest,2026-11-10T08:31:00Z,120.0,1.0,95.8,1024.0,980.0,95.7,Failed_OOM,137
-task-003,node-aws-01,staging,node:18-slim,2026-11-10T08:32:00Z,45.0,4.0,12.0,4096.0,1024.0,25.0,Finished,0

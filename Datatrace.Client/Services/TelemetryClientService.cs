@@ -31,9 +31,6 @@ namespace Datatrace.Client.Services
             }
         }
 
-        /// <summary>
-        /// Envía un archivo CSV local al endpoint /api/telemetry/upload-csv del Backend.
-        /// </summary>
         public async Task<(bool Success, string Message)> UploadCsvAsync(string filePath)
         {
             if (!File.Exists(filePath))
@@ -80,7 +77,7 @@ namespace Datatrace.Client.Services
             return (response.IsSuccessStatusCode, content);
         }
 
-        // NUEVO MÉTODO PARA OBTENER LA LISTA DIRECTA Y PINTAR LA TABLA EN CONSOLA
+        // MÉTODO PARA OBTENER LA LISTA DIRECTA
         public async Task<(bool Success, List<TaskTelemetry>? Data, string Message)> GetAllTelemetryListAsync()
         {
             try
@@ -94,7 +91,6 @@ namespace Datatrace.Client.Services
                     return (false, null, $"Error HTTP {(int)response.StatusCode}: {content}");
                 }
 
-                // Analizar el JSON de forma flexible para evitar errores de deserialización
                 using var doc = System.Text.Json.JsonDocument.Parse(content);
                 var root = doc.RootElement;
 
@@ -102,12 +98,10 @@ namespace Datatrace.Client.Services
 
                 if (root.ValueKind == System.Text.Json.JsonValueKind.Array)
                 {
-                    // Si es directamente un array [ {...}, {...} ]
                     list = System.Text.Json.JsonSerializer.Deserialize<List<TaskTelemetry>>(content);
                 }
                 else if (root.ValueKind == System.Text.Json.JsonValueKind.Object)
                 {
-                    // Si viene envuelto en un objeto, buscamos dentro alguna propiedad que sea un array
                     foreach (var prop in root.EnumerateObject())
                     {
                         if (prop.Value.ValueKind == System.Text.Json.JsonValueKind.Array)

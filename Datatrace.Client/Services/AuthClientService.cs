@@ -3,9 +3,6 @@ using Datatrace.Shared.Models;
 
 namespace Datatrace.Client.Services
 {
-    /// <summary>
-    /// Gestiona la autenticación contra el Backend y mantiene el Token JWT en sesión.
-    /// </summary>
     public class AuthClientService
     {
         private readonly HttpClient _httpClient;
