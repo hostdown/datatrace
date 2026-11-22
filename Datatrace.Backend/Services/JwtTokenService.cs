@@ -22,7 +22,6 @@ namespace Datatrace.Backend.Services
             var key = Encoding.UTF8.GetBytes(_jwtOptions.SecretKey);
             var expiration = DateTime.UtcNow.AddMinutes(_jwtOptions.ExpiryInMinutes);
 
-            // Reclamaciones (Claims): Información sobre el usuario contenida dentro del token
             var claims = new[]
             {
                 new Claim(ClaimTypes.Name, username),

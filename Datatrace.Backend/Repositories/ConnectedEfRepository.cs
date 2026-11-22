@@ -5,10 +5,6 @@ using Datatrace.Backend.Data;
 
 namespace Datatrace.Backend.Repositories
 {
-    /// <summary>
-    /// Implementación de persistencia relacional conectada utilizando Entity Framework Core.
-    /// Cumple con la interfaz IDataRepository (Principio Abierto/Cerrado).
-    /// </summary>
     public class ConnectedEfRepository : IDataRepository
     {
         private readonly AppDbContext _context;

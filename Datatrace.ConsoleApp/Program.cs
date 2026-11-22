@@ -2,7 +2,6 @@
 using Datatrace.Client.Services;
 using Datatrace.Shared.Models;
 
-// 1. Cargar configuración desde AppContext.BaseDirectory
 var config = new ConfigurationBuilder()
     .SetBasePath(AppContext.BaseDirectory)
     .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
@@ -11,7 +10,6 @@ var config = new ConfigurationBuilder()
 string backendUrl = config["BackendSettings:BaseUrl"] ?? "http://localhost:5000";
 string persistenceMode = config["PersistenceSettings:DefaultMode"] ?? "Disconnected";
 
-// 2. Instanciar servicios compartiendo la sesión JWT
 var authService = new AuthClientService(backendUrl);
 var telemetryService = new TelemetryClientService(backendUrl, authService);
 var mcpService = new McpClientService(backendUrl, authService);
@@ -90,9 +88,8 @@ while (!exit)
     }
 }
 
-// =========================================================================
+
 // MÉTODOS AUXILIARES DEL MENÚ
-// =========================================================================
 
 static async Task HandleLogin(AuthClientService authService)
 {

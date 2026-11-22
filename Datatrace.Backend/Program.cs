@@ -12,7 +12,6 @@ using Polly.Extensions.Http;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// 1. PATRÓN OPTIONS (Alimentado desde variables de entorno / .env)
 builder.Services.Configure<PersistenceOptions>(
     builder.Configuration.GetSection("PersistenceSettings"));
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("JwtSettings"));
@@ -21,7 +20,7 @@ builder.Services.Configure<McpOptions>(builder.Configuration.GetSection("McpSett
 builder.Services.AddHttpClient<McpRouterService>()
     .AddPolicyHandler(GetRetryPolicy());
 
-// 2. BASE DE DATOS MYSQL / EF CORE
+// BASE DE DATOS MYSQL / EF CORE
 string connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("Falta configurar ConnectionStrings:DefaultConnection en las variables de entorno.");
 
@@ -40,7 +39,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddScoped<JwtTokenService>();
 builder.Services.AddScoped<CsvImportService>();
 
-// 3. REPOSITORIOS DUALES (MEMORIA Y BASE DE DATOS) + ESTADO ACTIVO EN CALIENTE
+// PERSISTENCIA CONECTADO
 string defaultMode = builder.Configuration["PersistenceSettings:DefaultMode"] ?? "Connected";
 builder.Services.AddSingleton(new ActivePersistenceState(defaultMode));
 builder.Services.AddScoped<ConnectedEfRepository>();
@@ -54,7 +53,7 @@ builder.Services.AddScoped<IDataRepository>(sp =>
         : sp.GetRequiredService<DisconnectedDataSetRepository>();
 });
 
-// 4. AUTENTICACIÓN JWT
+// AUTENTICACIÓN JWT
 var jwtSettings = builder.Configuration.GetSection("JwtSettings").Get<JwtOptions>()
     ?? throw new InvalidOperationException("Falta configurar JwtSettings en las variables de entorno.");
 
@@ -89,7 +88,7 @@ builder.Services.AddControllers();
 
 var app = builder.Build();
 
-// Crear tablas automáticamente en MySQL con reintento ante arranque en frío
+// Crear tablas automáticamente en MySQL
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();

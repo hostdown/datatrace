@@ -4,10 +4,6 @@ using Datatrace.Shared.Repositories;
 
 namespace Datatrace.Backend.Repositories
 {
-    /// <summary>
-    /// Implementación desconectada en memoria utilizando DataSet y DataTable.
-    /// Cumple con la interfaz IDataRepository (Principio Abierto/Cerrado).
-    /// </summary>
     public class DisconnectedDataSetRepository : IDataRepository
     {
         private readonly DataSet _dataSet;
@@ -19,11 +15,9 @@ namespace Datatrace.Backend.Repositories
 
         public DisconnectedDataSetRepository()
         {
-            // 1. Inicializamos el DataSet y la Tabla de datos
             _dataSet = new DataSet("ClusterTelemetryDataSet");
             _table = new DataTable("TaskTelemetry");
 
-            // 2. Definimos las columnas y sus tipos de datos
             _table.Columns.Add("Id", typeof(int));
             _table.Columns.Add("TaskId", typeof(string));
             _table.Columns.Add("ClusterNode", typeof(string));
@@ -39,10 +33,8 @@ namespace Datatrace.Backend.Repositories
             _table.Columns.Add("Status", typeof(string));
             _table.Columns.Add("ExitCode", typeof(int));
 
-            // 3. Establecemos la columna 'Id' como Clave Primaria
             _table.PrimaryKey = new DataColumn[] { _table.Columns["Id"]! };
 
-            // 4. Añadimos la tabla al DataSet
             _dataSet.Tables.Add(_table);
         }
 
@@ -50,7 +42,7 @@ namespace Datatrace.Backend.Repositories
         {
             lock (_lock)
             {
-                // LINQ to DataSet: Convertimos las filas (DataRow) a objetos C# (TaskTelemetry)
+                // LINQ to DataSet
                 var list = _table.AsEnumerable()
                     .Select(MapRowToTaskTelemetry)
                     .ToList();
@@ -83,7 +75,7 @@ namespace Datatrace.Backend.Repositories
                 MapTaskTelemetryToRow(telemetry, row);
                 _table.Rows.Add(row);
 
-                _dataSet.AcceptChanges(); // Confirma la transacción en la memoria
+                _dataSet.AcceptChanges();
                 return Task.CompletedTask;
             }
         }
@@ -143,10 +135,6 @@ namespace Datatrace.Backend.Repositories
                 return Task.CompletedTask;
             }
         }
-
-        // =========================================================================
-        // MÉTODOS AUXILIARES: MAPEO ENTRE DATAROW (MEMORIA) Y TASKTELEMETRY (C#)
-        // =========================================================================
 
         private static TaskTelemetry MapRowToTaskTelemetry(DataRow row)
         {

@@ -7,10 +7,6 @@ using System.Text.Json.Serialization;
 
 namespace Datatrace.Backend.Services
 {
-    /// <summary>
-    /// Implementa el doble enrutador MCP (Reglas con LINQ primero, LLM como alternativa)
-    /// siguiendo la configuración definida en appsettings.json o el modo enviado por el cliente.
-    /// </summary>
     public class McpRouterService
     {
         private readonly IDataRepository _repository;
@@ -38,7 +34,6 @@ namespace Datatrace.Backend.Services
                 };
             }
 
-            // 1. Obtener los datos reales desde el repositorio activo (DataSet o EF Core)
             var allRecords = (await _repository.GetAllAsync()).ToList();
 
             if (allRecords.Count == 0)
@@ -56,7 +51,6 @@ namespace Datatrace.Backend.Services
                 ? overrideMode
                 : _mcpOptions.RoutingMode;
 
-            // 2. FASE 1: Enrutador basado en reglas (si el modo es "Hybrid" o "RulesOnly")
             if (mode.Equals("Hybrid", StringComparison.OrdinalIgnoreCase) ||
                 mode.Equals("RulesOnly", StringComparison.OrdinalIgnoreCase))
             {
@@ -67,7 +61,6 @@ namespace Datatrace.Backend.Services
                     return ruleResult;
                 }
 
-                // Si estamos en modo estricto "RulesOnly" y no hubo coincidencia
                 if (mode.Equals("RulesOnly", StringComparison.OrdinalIgnoreCase))
                 {
                     return new McpQueryResponse
@@ -80,13 +73,9 @@ namespace Datatrace.Backend.Services
                 }
             }
 
-            // 3. FASE 2: Enrutador basado en LLM (interviene cuando las reglas no coinciden o en modo "LlmOnly")
             return await ResolveWithLlmAsync(prompt, allRecords);
         }
 
-        // =========================================================================
-        // MOTOR 1: REGLAS MANUALES CON CONSULTAS LINQ SOBRE DATOS REALES
-        // =========================================================================
         private McpQueryResponse? TryResolveWithRules(string prompt, List<TaskTelemetry> records)
         {
             string q = prompt.ToLowerInvariant();
