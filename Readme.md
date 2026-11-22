@@ -12,11 +12,11 @@
 
 ## Estructura del proyecto
 
-* **`Datatrace.Shared`**: Modelos de dominio (`TaskTelemetry`), DTOs de autenticación/MCP e interfaz `IDataRepository`[cite: 1].
-* **`Datatrace.Backend`**: API REST en ASP.NET Core con seguridad JWT, importación de datasets CSV, repositorios intercambiables y enrutador MCP híbrido (LINQ + Groq AI)[cite: 1].
-* **`Datatrace.Client`**: Librería cliente HTTP reutilizable para consumir los endpoints de la API[cite: 1].
-* **`Datatrace.ConsoleApp`**: Cliente de consola con menú interactivo para login, carga de CSV, operaciones CRUD y consultas MCP[cite: 1].
-* **`Datatrace.Wpf`**: Aplicación de escritorio Windows con interfaz MDI (Login JWT, Configuración de persistencia, vista Master-Detail y pantalla MCP)[cite: 1].
+* **`Datatrace.Shared`**: Modelos de dominio (`TaskTelemetry`), DTOs de autenticación/MCP e interfaz `IDataRepository`.
+* **`Datatrace.Backend`**: API REST en ASP.NET Core con seguridad JWT, importación de datasets CSV, repositorios intercambiables y enrutador MCP híbrido (LINQ + Groq AI).
+* **`Datatrace.Client`**: Librería cliente HTTP reutilizable para consumir los endpoints de la API.
+* **`Datatrace.ConsoleApp`**: Cliente de consola con menú interactivo para login, carga de CSV, operaciones CRUD y consultas MCP.
+* **`Datatrace.Wpf`**: Aplicación de escritorio Windows con interfaz MDI (Login JWT, Configuración de persistencia, vista Master-Detail y pantalla MCP).
 
 ---
 
