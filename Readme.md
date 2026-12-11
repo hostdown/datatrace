@@ -44,7 +44,7 @@ MCP_LLM_API_KEY=Tu_Api_Key_De_Groq
 ```
 ## Visualización aplicación en WPF
 <p align="center">
-  <img src="Datatrace.Wpf/Assets/telemtria.png" alt="Telemetría" width="100%" />
+  <img src="Datatrace.Wpf/Assets/telemetria.png" alt="Telemetría" width="100%" />
 </p>
 <h5>Vista ventana Telemetría</h5>
 <p align="center">
