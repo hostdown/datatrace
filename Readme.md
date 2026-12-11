@@ -59,3 +59,8 @@ MCP_LLM_API_KEY=Tu_Api_Key_De_Groq
   <img src="Datatrace.Wpf/Assets/vista-mosaico.png" alt="Vista mosaico" width="100%" />
 </p>
 <h5>Vista en estilo mosaico</h5>
+
+## Visualización aplicación desde Consola
+<p align="center">
+  <img src="Datatrace.Wpf/Assets/consola.png" alt="Vista Consola" width="100%" />
+</p>
